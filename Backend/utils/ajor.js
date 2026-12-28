@@ -1,0 +1,158 @@
+/*
+ * The ajor rules. Pure functions only: no database, no requests.
+ * Money is always whole kobo. Dates are 'YYYY-MM-DD' in Lagos.
+ *
+ * Round n is the round in which slot n cashes out.
+ */
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+const roundDue = (g) => g.contributionKobo * g.paymentsPerRound;
+const potPerRound = (g) => roundDue(g) * g.slotsCount;
+const marginPerRound = (g) => potPerRound(g) - g.payoutKobo;
+
+// Payments close at 6 PM Lagos time. Nigeria has no daylight saving.
+const deadline = (date) => new Date(`${date}T18:00:00+01:00`);
+const lagosToday = (now = new Date()) => new Date(now.getTime() + HOUR).toISOString().slice(0, 10);
+
+function addDays(date, n) {
+    return new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+}
+
+function addMonths(date, n) {
+    const [y, m, d] = date.split('-').map(Number);
+    const lastDay = new Date(Date.UTC(y, m - 1 + n + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m - 1 + n, Math.min(d, lastDay))).toISOString().slice(0, 10);
+}
+
+// Cash-out day is the last day of the round: a 10-day round from 1 Jan ends 10 Jan.
+function cashOutDate(g, slotNumber) {
+    if (g.frequency === 'daily') return addDays(g.startDate, slotNumber * g.paymentsPerRound - 1);
+    if (g.frequency === 'weekly') return addDays(g.startDate, slotNumber * g.paymentsPerRound * 7 - 1);
+    return addDays(addMonths(g.startDate, slotNumber * g.paymentsPerRound), -1);
+}
+
+/*
+ * Where one slot stands. `entries` are that slot's ledger entries.
+ * Positive amounts are money in the slot's favour, negative amounts are owed.
+ * A payment clears old debt first, then this round, then becomes credit.
+ */
+function slotStanding(g, entries) {
+    const due = roundDue(g);
+    const balance = entries.reduce((sum, e) => (e.type === 'payout' ? sum : sum + e.amountKobo), 0);
+    if (g.currentRound < 1) {
+        return { balance, paidThisRound: 0, leftThisRound: 0, oldDebt: 0, credit: Math.max(0, balance), status: 'not_started' };
+    }
+    const owed = Math.max(0, -balance);
+    const leftThisRound = Math.min(owed, due);
+    const paidThisRound = due - leftThisRound;
+    return {
+        balance,
+        owed,
+        leftThisRound,
+        paidThisRound,
+        oldDebt: owed - leftThisRound,
+        credit: Math.max(0, balance),
+        status: owed === 0 ? 'paid' : paidThisRound > 0 ? 'part' : 'none',
+    };
+}
+
+/*
+ * How punctual a slot has been, from confirmed payments only.
+ * payments: [{ amountKobo, transferredAt }]; dueDates[i] is the date of round i+1.
+ * Only rounds that are finished (paid, or past the deadline) are returned.
+ */
+function roundResults(g, payments, dueDates, fromRound = 1, now = new Date()) {
+    const due = roundDue(g);
+    const sorted = [...payments].sort((a, b) => new Date(a.transferredAt) - new Date(b.transferredAt));
+    const results = [];
+    for (let round = fromRound; round <= g.currentRound; round++) {
+        const need = due * (round - fromRound + 1);
+        const limit = deadline(dueDates[round - 1]);
+        let sum = 0;
+        let paidAt = null;
+        for (const p of sorted) {
+            sum += p.amountKobo;
+            if (sum >= need) { paidAt = new Date(p.transferredAt); break; }
+        }
+        if (!paidAt && now <= limit) continue;
+        const lead = paidAt ? limit - paidAt : null;
+        results.push({
+            round,
+            onTime: lead !== null && lead >= 0,
+            early: lead !== null && lead >= DAY,
+            justLate: lead !== null && lead < 0 && lead >= -DAY,
+            daysEarly: lead === null ? 0 : Math.max(0, lead / DAY),
+        });
+    }
+    return results;
+}
+
+// Points reward consistency, never the amount paid.
+function score(results, slotsCount) {
+    let points = 0;
+    let streak = 0;
+    let best = 0;
+    for (const r of results) {
+        if (r.onTime) {
+            points += 10 + (r.early ? 3 : 0);
+            streak += 1;
+            best = Math.max(best, streak);
+        } else {
+            points += r.justLate ? 2 : 0;
+            streak = 0;
+        }
+    }
+    if (best >= 3) points += 5;
+    if (best >= 5) points += 10;
+    const perfect = results.length === slotsCount && results.every((r) => r.onTime);
+    if (perfect) points += 30;
+    const daysEarly = results.length ? results.reduce((s, r) => s + r.daysEarly, 0) / results.length : 0;
+    return { points, streak, best, perfect, daysEarly };
+}
+
+const KEYS = ['', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
+
+// The slot tiers from the January 2027 rules. Slots 1 to 3 are only given out by an admin.
+function firstSlotFor(slotsCount, goodRecord) {
+    if (slotsCount < 10) return 1; // the tiers are written for ajors of 10 slots or more
+    return goodRecord ? 4 : 7;
+}
+
+// The WhatsApp marks: 🔟🔟2️⃣ + 400 means 22 payments and ₦400 over. -5.5k is old debt.
+function rosterMark(g, standing) {
+    if (standing.oldDebt > 0) return `-${standing.oldDebt / 100000}k`;
+    const total = standing.paidThisRound + standing.credit;
+    const units = Math.floor(total / g.contributionKobo);
+    const extra = (total % g.contributionKobo) / 100;
+    const keys = '🔟'.repeat(Math.floor(units / 10)) + KEYS[units % 10];
+    return [keys, extra ? `+ ${extra.toLocaleString('en-NG')}` : ''].filter(Boolean).join(' ');
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function niceDate(date) {
+    const [, m, d] = date.split('-').map(Number);
+    const end = d % 100 >= 11 && d % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][d % 10] || 'th';
+    return `${d}${end} ${MONTHS[m - 1]}`;
+}
+
+function rosterText(g, rows, today = lagosToday()) {
+    let head = `Payment for Slot ${g.currentRound}`;
+    const current = rows.find((r) => r.number === g.currentRound);
+    if (g.frequency === 'daily' && current) {
+        const left = Math.round((Date.parse(current.date) - Date.parse(today)) / DAY);
+        const day = Math.min(g.paymentsPerRound, g.paymentsPerRound - left);
+        if (day >= 1) head += ` day ${day}`;
+    }
+    const lines = rows.map((r) => {
+        const bag = r.number <= g.currentRound ? '💰' : '';
+        return `${bag}${r.number}) ${r.name} — ${niceDate(r.date)} ${rosterMark(g, r.standing)}`.trim();
+    });
+    return `${head}\n\n${lines.join('\n')}`;
+}
+
+module.exports = {
+    roundDue, potPerRound, marginPerRound, deadline, lagosToday, addDays, cashOutDate,
+    slotStanding, roundResults, score, firstSlotFor, rosterMark, rosterText,
+};

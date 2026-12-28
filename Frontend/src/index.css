@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Red Hat Display", Arial, sans-serif;
+  --color-navy: #03126b;
+  --color-night: #020b45;
+  --color-panel: #0a1c86;
+  --color-line: #1a2fa8;
+  --color-go: #2fc15c;
+  --color-leaf: #177a37;
+  --color-lite: #4fdc7b;
+  --color-mist: #e6e9f5;
+  --color-soft: #cdd4f6;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-white text-navy font-medium antialiased; }
+  h1, h2, h3 { @apply font-extrabold tracking-tight; }
+  button { @apply cursor-pointer disabled:cursor-default disabled:opacity-60; }
+  :focus-visible { outline: 3px solid var(--color-go); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}

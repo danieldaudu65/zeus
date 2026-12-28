@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { api, messageOf, useLoad } from '../../api'
+import { Button, CopyButton, Field, Notice } from '../../components/ui'
+import { fromLagos, lagosNow, moment, naira } from '../../format'
+import type { HistoryItem, Home, MemberGroup } from '../../types'
+
+const kinds: Record<string, string> = { payout: 'Cash-out', fee: 'Late fee', fee_waived: 'Late fee removed', deduction: 'Taken from cash-out' }
+const states: Record<string, [string, string]> = {
+  submitted: ['Waiting', 'text-white'], confirmed: ['Confirmed', 'text-lite'], rejected: ['Not confirmed', 'text-[#ffb3a8]'], reversed: ['Reversed', 'text-[#ffb3a8]'],
+}
+
+export default function Pay({ g, account, done }: { g: MemberGroup; account: Home['account']; done: () => Promise<void> }) {
+  const history = useLoad<{ items: HistoryItem[] }>('/member/history')
+  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(g.mySlots.map((s) => [s.id, s.owed ? String(s.owed / 100) : ''])))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [sent, setSent] = useState(false)
+  const parts = g.mySlots.map((s) => ({ slot: s.id, amount: Number(amounts[s.id]) || 0 })).filter((p) => p.amount > 0)
+  const totalKobo = parts.reduce((s, p) => s + Math.round(p.amount * 100), 0)
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!totalKobo) return setError('Enter how much you sent.')
+    const form = new FormData(e.currentTarget)
+    form.set('group', g.id)
+    form.set('amount', String(totalKobo / 100))
+    form.set('split', JSON.stringify(parts))
+    form.set('transferredAt', fromLagos(String(form.get('time'))))
+    setBusy(true)
+    setError('')
+    try {
+      await api('/member/payments', 'POST', form)
+      setSent(true)
+      await Promise.all([history.reload(), done()])
+    } catch (err) { setError(messageOf(err)) }
+    setBusy(false)
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {sent ? (
+        <section className="flex flex-col gap-3 rounded-3xl bg-panel p-6">
+          <h1 className="text-3xl">Receipt sent</h1>
+          <p>An admin will check the bank and confirm it. You'll see it in Alerts.</p>
+          <Button look="line" onClick={() => setSent(false)}>Send another receipt</Button>
+        </section>
+      ) : (
+        <>
+          <h1 className="text-3xl">Pay for {g.name}</h1>
+          <section className="flex flex-col gap-3 rounded-3xl bg-white p-6 text-navy">
+            <p>1. Transfer {totalKobo ? <strong className="font-extrabold">{naira(totalKobo)}</strong> : 'your payment'} to</p>
+            {account.number ? (
+              <>
+                <p><span className="block text-3xl font-extrabold tracking-tight">{account.number}</span>{account.bank}, {account.name}</p>
+                <CopyButton text={account.number} label="Copy account number" look="navy" />
+              </>
+            ) : <p className="font-bold">Ask an admin for the account number.</p>}
+          </section>
+          <form onSubmit={submit} className="flex flex-col gap-4 rounded-3xl bg-white p-6 text-navy">
+            <p>2. Send your receipt</p>
+            {g.mySlots.map((s) => (
+              <label key={s.id} className="block text-base font-bold">{g.mySlots.length > 1 ? `Amount for slot ${s.number} (₦)` : 'Amount sent (₦)'}
+                <input type="number" min="0" step="0.01" inputMode="decimal" value={amounts[s.id]} onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} className="mt-1.5 block h-13 w-full rounded-xl border-2 border-[#8b95c9] px-4 text-[17px]" />
+              </label>
+            ))}
+            <Field name="time" label="When did you send it?" type="datetime-local" value={lagosNow()} />
+            <Field name="reference" label="Transfer reference" optional maxLength={80} />
+            <label className="block text-base font-bold">Receipt (photo or PDF)
+              <input name="receipt" type="file" accept="image/*,application/pdf" required className="mt-1.5 block w-full rounded-xl border-2 border-dashed border-[#8b95c9] p-3 font-medium file:mr-3 file:rounded-lg file:border-0 file:bg-mist file:px-3 file:py-2 file:font-bold file:text-navy" />
+            </label>
+            <Notice>{error}</Notice>
+            <Button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send receipt'}</Button>
+          </form>
+        </>
+      )}
+      <section>
+        <h2 className="mb-1 text-lg">History</h2>
+        {history.error && <Notice>{history.error}</Notice>}
+        {history.data && !history.data.items.length && <p className="text-soft">Your payments will show here.</p>}
+        <ul>
+          {history.data?.items.map((h) => (
+            <li key={h.id} className="flex justify-between gap-3 border-b border-line py-3">
+              <span><strong className="block">{naira(h.amountKobo)}</strong><span className="text-sm text-soft">{moment(h.at)}, {h.group}</span>{h.reason && <span className="block text-sm">{h.reason}</span>}</span>
+              <span className={`text-right font-bold ${h.status ? states[h.status][1] : ''}`}>{h.status ? states[h.status][0] : kinds[h.kind]}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}

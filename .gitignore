@@ -1,0 +1,10 @@
+# Secrets never go to GitHub
+.env
+.env.*
+!.env.example
+
+node_modules
+.next
+.vercel
+dist
+*.log

@@ -1,0 +1,43 @@
+export type Frequency = 'daily' | 'weekly' | 'monthly'
+export type PayStatus = 'paid' | 'part' | 'none' | 'not_started'
+export type User = { id: string; name: string; phone: string; role: 'member' | 'admin' | 'super_admin'; verified: boolean }
+
+export type Terms = {
+  frequency: Frequency; contributionKobo: number; paymentsPerRound: number; slotsCount: number; payoutKobo: number
+}
+export type GroupInfo = Terms & {
+  id: string; name: string; status: 'filling' | 'active' | 'completed'; startDate: string; currentRound: number
+  roundDueKobo: number; potKobo: number; marginKobo: number; collectedKobo: number
+}
+export type Standing = {
+  status: PayStatus; owed?: number; leftThisRound: number; paidThisRound: number; oldDebt: number; credit: number
+}
+
+export type MySlot = Standing & { id: string; number: number; date: string; cashedOut: boolean; sentKobo: number }
+export type MemberGroup = GroupInfo & {
+  payee?: { number: number; name: string; date: string }
+  mySlots: MySlot[]
+  slots: { number: number; name: string; date: string; cashedOut: boolean; status: PayStatus; mine: boolean }[]
+  rank: { top: { name: string; points: number; place: number }[]; me: { points: number; streak: number; place: number } | null }
+}
+export type OpenGroup = Terms & { id: string; name: string; startDate: string; openSlots: number[]; joinSlots: number[]; firstSlot: number }
+export type Home = { groups: MemberGroup[]; unread: number; latest: { id: string; text: string } | null; account: { bank: string; name: string; number: string } }
+export type HistoryItem = { id: string; kind: string; amountKobo: number; status?: string; reason?: string; at: string; group?: string }
+
+export type CashOut = {
+  number: number; name: string; date: string; done: boolean; payoutKobo: number; owedKobo: number; payKobo: number; problems: string[]
+}
+export type AdminSlot = Standing & {
+  id: string; number: number; date: string; originalDate: string; name: string; userId: string | null; verified: boolean; cashedOut: boolean
+}
+export type AdminGroup = {
+  group: GroupInfo; slots: AdminSlot[]; cashOut: CashOut | null; roster: string
+  board: { id: string; name: string; canWin: boolean; points: number; streak: number; place: number }[]
+  payments: { id: string; name?: string; amountKobo: number; status: string; at: string; receipt?: string }[]
+}
+export type Today = {
+  requests: { id: string; name: string; phone: string; slotNumber: number; group: string; member: string | null; openSlots: number[] }[]
+  waiting: { id: string; name?: string; group?: string; amountKobo: number; at: string; reference?: string; receipt?: string }[]
+  groups: (GroupInfo & { cashOut: CashOut; behind: { number: number; name: string; owedKobo: number; oldDebtKobo: number }[] })[]
+}
+export type Member = User & { joined: boolean }
