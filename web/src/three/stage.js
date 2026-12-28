@@ -272,6 +272,10 @@ export async function createStage(box, { onTap, touch = 'none' }) {
     splash(pads[n - 1], 10)
     pads.forEach((p, i) => { if (i !== n - 1) { const d = Math.min(Math.abs(i - n + 1), pads.length - Math.abs(i - n + 1)); setTimeout(() => nod(i + 1), d * 70) } })
   }
+  function wave(from = 1) { // everyone hops, one after the other
+    if (calm.matches) return
+    pads.forEach((_, i) => setTimeout(() => nod(((from - 1 + i) % pads.length) + 1), 250 + i * Math.min(90, 900 / pads.length)))
+  }
   async function payCoin(n) {
     const c = pads[n - 1]?.coin
     if (c) await tween(800, (t) => { c.position.y = -0.08 + (1 - t) * 4 }, { curve: ease.bounce })
@@ -349,7 +353,7 @@ export async function createStage(box, { onTap, touch = 'none' }) {
     cancelAnimationFrame(loop); sizes.disconnect(); sight.disconnect(); canvas.remove(); renderer.dispose(); renderer.forceContextLoss()
   }
   return {
-    destroy, show, setCircle, face, nod, dropIn, payCoin, cashOut, setPile, setPodium,
+    destroy, show, setCircle, face, nod, wave, dropIn, payCoin, cashOut, setPile, setPodium,
     rain: (n) => { for (let i = 0; i < n; i++) addCoin(true, i * 95) },
   }
 }

@@ -6,6 +6,8 @@ import '@fontsource/red-hat-display/800.css'
 import '@fontsource/red-hat-display/900.css'
 import './globals.css'
 import NoZoom from '@/components/NoZoom'
+import PwaSetup from '@/components/PwaSetup'
+import { EARLY_INSTALL } from '@/lib/early'
 import { SessionProvider } from '@/lib/session'
 
 const text = 'Join a savings circle, pay the same amount as everyone else, and collect the full payout when it is your turn.'
@@ -24,7 +26,10 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, maxi
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
-      <body><NoZoom /><SessionProvider>{children}</SessionProvider></body>
+      <body>
+        {/* Chrome can offer to install before the page is ready, so keep that offer */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_INSTALL }} />
+        <NoZoom /><PwaSetup /><SessionProvider>{children}</SessionProvider></body>
     </html>
   )
 }

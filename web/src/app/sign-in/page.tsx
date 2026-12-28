@@ -7,10 +7,15 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api, messageOf } from '@/lib/api'
 import { Button, Field, Logo, Notice } from '@/components/ui'
+import InstallGate from '@/components/InstallGate'
 import { useSession } from '@/lib/session'
 import type { User } from '@/lib/types'
 
-export default function SignIn() {
+export default function SignInPage() {
+  return <InstallGate><SignIn /></InstallGate>
+}
+
+function SignIn() {
   const { user, setUser } = useSession()
   const [first, setFirst] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -32,8 +37,8 @@ export default function SignIn() {
   const pin = { type: 'password', inputMode: 'numeric', maxLength: 6 } as const
   return (
     <main className="flex min-h-dvh flex-col items-center bg-deep px-5 py-10 text-white">
-      <Link href="/" className="mb-10"><Logo size={48} /></Link>
-      <form key={String(first)} onSubmit={submit} className="flex w-full max-w-[420px] flex-col gap-5 rounded-3xl bg-white p-7 text-forest">
+      <Link href="/" className="drop mb-10"><Logo size={48} /></Link>
+      <form key={String(first)} onSubmit={submit} className="rise solid solid-white flex w-full max-w-[420px] flex-col gap-5 bg-white p-7 text-forest">
         <h1 className="text-3xl">{first ? 'Set your PIN' : 'Sign in'}</h1>
         {first && <p>Use the 8-digit code an admin sent you on WhatsApp.</p>}
         <Field name="phone" label="Phone number" type="tel" inputMode="tel" autoComplete="tel" />
@@ -46,6 +51,7 @@ export default function SignIn() {
           {first ? 'I already have a PIN' : 'First time here, or forgot your PIN?'}
         </button>
       </form>
+      <p className="rise mt-7 text-center text-lg">Not a member yet? <Link href="/join" className="inline-block py-2 font-extrabold underline underline-offset-4">Join an ajor</Link></p>
     </main>
   )
 }

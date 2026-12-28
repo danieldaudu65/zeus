@@ -1,10 +1,9 @@
 'use client'
 
+import CountUp from '@/components/CountUp'
 import { Bar, Button } from '@/components/ui'
 import { day, daysUntil, every, naira, place } from '@/lib/format'
 import type { MemberGroup } from '@/lib/types'
-
-
 
 const sum = (g: MemberGroup, key: 'paidThisRound' | 'leftThisRound' | 'oldDebt' | 'credit') => g.mySlots.reduce((s, x) => s + x[key], 0)
 
@@ -16,13 +15,13 @@ export default function HomeTab({ g, pay }: { g: MemberGroup; pay: () => void })
   const next = g.mySlots.find((s) => !s.cashedOut)
   const soft = 'text-[15px] text-soft'
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="rise flex flex-col gap-3.5">
       <section className="flex flex-col gap-3.5 solid bg-panel p-6">
         <p className={soft}>{naira(g.contributionKobo)} {g.frequency}, {naira(g.payoutKobo)} {every(g)}</p>
         {g.status === 'active' ? (
           <>
             <div>
-              <h1 className="text-[44px] leading-tight">{owed ? `${naira(owed)} left` : 'All paid'}</h1>
+              <h1 className="text-[44px] leading-tight">{owed ? <><CountUp to={owed / 100} money /> left</> : <span className="pop inline-block">All paid</span>}</h1>
               <p>{owed ? `Pay by ${day(g.payee!.date, true)}, 6 PM` : 'You are done for this round.'}</p>
             </div>
             <Bar part={sum(g, 'paidThisRound')} whole={due} />
@@ -45,7 +44,7 @@ export default function HomeTab({ g, pay }: { g: MemberGroup; pay: () => void })
       )}
       {g.rank.me && (
         <section className="grid grid-cols-2 gap-3.5">
-          <div className="solid bg-panel px-5 py-4"><p className="text-[28px] font-extrabold">{g.rank.me.streak}</p><p className={soft}>{g.rank.me.streak === 1 ? 'round' : 'rounds'} on time in a row</p></div>
+          <div className="solid bg-panel px-5 py-4"><p className="text-[28px] font-extrabold"><CountUp to={g.rank.me.streak} /></p><p className={soft}>{g.rank.me.streak === 1 ? 'round' : 'rounds'} on time in a row</p></div>
           <div className="solid bg-panel px-5 py-4"><p className="text-[28px] font-extrabold">{g.rank.me.points ? place(g.rank.me.place) : '–'}</p><p className={soft}>{g.rank.me.points ? `with ${g.rank.me.points} points` : 'Pay a round to get a rank'}</p></div>
         </section>
       )}

@@ -14,7 +14,7 @@ export function Slots({ g, pick }: { g: MemberGroup; pick: (n: number) => void }
     <div>
       <h1 className="text-3xl">{g.status === 'active' ? `Round ${g.currentRound} of ${g.slotsCount}` : g.name}</h1>
       {g.payee && g.status === 'active' && <p className="mt-1 mb-4 text-soft">{g.payee.name} cashes out on {day(g.payee.date, true)}. {naira(g.collectedKobo)} of {naira(g.potKobo)} is in. A gold coin means paid.</p>}
-      <ol>
+      <ol className="cascade">
         {g.slots.map((s) => (
           <li key={s.number}><button onClick={() => pick(s.number)} className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left active:bg-line ${s.mine ? 'bg-line' : ''}`}>
             <span className="w-7 text-lg font-extrabold">{s.number}</span>

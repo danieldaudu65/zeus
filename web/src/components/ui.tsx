@@ -93,7 +93,7 @@ export function CopyButton({ text, label, look = 'go', className }: { text: stri
 export type Invite = { name: string; code: string; extra?: string }
 // The message an admin sends to someone who needs to set a PIN
 export function InviteCard({ invite, close }: { invite: Invite; close: () => void }) {
-  const message = `Hi ${invite.name}, your Zeus Ajor account is ready.${invite.extra ? ` ${invite.extra}` : ''}\n\nOpen ${window.location.origin}/sign-in and choose "First time here".\nYour code: ${invite.code}\n\nIt works once, for 3 days. Don't share it.`
+  const message = `Hi ${invite.name}, your Zeus Ajor account is ready.${invite.extra ? ` ${invite.extra}` : ''}\n\n1. Open ${window.location.origin}/sign-in on your phone and install the app.\n2. Open Zeus Ajor from your home screen and choose "First time here".\n\nYour code: ${invite.code}\n\nIt works once, for 3 days. Don't share it.`
   return (
     <section className="flex flex-col items-start gap-3 rounded-3xl bg-mist p-6">
       <h2 className="text-xl">Send this to {invite.name} on WhatsApp</h2>

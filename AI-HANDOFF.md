@@ -23,12 +23,16 @@ The app replaces the roster that admins retype by hand. WhatsApp stays the place
 - The website and app moved from Vite to **Next.js**, in the `web` folder. Express is still the server. `Frontend` is the old Vite version and can be deleted.
 - Green 3D look, icons in the phone's bottom bar, live 3D circle, coins, podium and a cash-out celebration, all using real data.
 - People can ask to join on the website or in the app. An admin approves each request.
+- **Installable app, same idea as cds-pass.** Anyone can look around the website. On a phone, joining and signing in ask for the app first. Laptops use the browser, so admins are not blocked. The check is off during `npm run dev`. It is a screen in the browser, not a security rule: the server does not know if the app is installed.
+- **Public record** of total cash-outs. It adds real payouts in the app to past ajors that the super admin types in on the Today page. Nothing shows until there is a real amount. Never fill it with made-up numbers.
+- More animation: opening screen, counting numbers, sections that slide in, live podium on the website.
 - `prototype` is a separate demo with sample data, live at https://prototype-chi-cyan.vercel.app. It is not connected to the server.
 
 **Not done**
 - The Next version has only been run in Claude's test environment, not on Daniel's computer or a real iPhone.
 - It is not online, and no real member or money is in it.
-- There is no git repository yet.
+- The code is on GitHub (danieldaudu65/zeus). `DEPLOY.md` has the hosting steps.
+- Installing has been checked with Chrome's own install test, not on a real Android or iPhone.
 - Not built: push notifications, automatic reminders, automatic late fees, gifts, badges, trust levels, pairing, Oblee plans, undoing a cash-out, and a screen to remove a member.
 
 ## 3. The code
@@ -52,6 +56,10 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `Backend/utils/joining.js` | Asking to join, approving, and who may ask for which slot |
 | `web/next.config.ts` | Passes every `/api` call on to the Express server |
 | `web/src/app` | One folder per page: website, `sign-in`, `app` for members, `admin` |
+| `web/src/lib/install.ts`, `components/InstallGate.tsx` | Decides who must install, and shows the steps for Android, iPhone and WhatsApp's browser |
+| `web/public/sw.js` | Offline page and faster opening. Never keeps `/api` data |
+| `web/src/components/JoinSection.tsx` | Packages and the join form, on the website and on `/join` |
+| `Backend/utils/record.js` | Adds up the public record |
 | `web/src/three/stage.js` | The live 3D: circle, coins, podium and their animations |
 | `web/src/components/Stage.tsx` | Puts the 3D on a page, with a still picture if 3D can't load |
 | `web/src/lib/packages.ts` | January packages shown on the website |
@@ -140,7 +148,7 @@ More questions are in `PROJECT.md`, sections 11 and 22.
 2. Have Daniel and Hera try a full ajor with made-up members, then fix what confuses them.
 3. Get Daniel's answers to section 7.
 4. Add a way to undo a cash-out recorded by mistake.
-5. Set up git, then put it online with the website and server on the same main domain and database backups on.
+5. Put it online with the website and server on the same main domain and database backups on.
 6. Pilot one ₦550 group beside WhatsApp for two rounds. Both records must match.
 7. Add push reminders, then gifts.
 

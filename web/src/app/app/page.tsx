@@ -98,7 +98,7 @@ export default function MemberApp() {
     setTab(t); setTip(''); buzz(6)
     if (t === 'alerts') setSeenAlerts(true)
     scroller.current?.scrollTo(0, 0)
-    if (t === 'slots' && group) stage.current?.face(group.mySlots[0].number)
+    if (t === 'slots' && group) { stage.current?.face(group.mySlots[0].number); stage.current?.wave(group.mySlots[0].number) }
     if (t === 'join' && joining?.joinSlots.length) stage.current?.face(joining.joinSlots[0])
   }
   function pickSlot(n: number) {

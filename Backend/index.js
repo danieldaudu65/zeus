@@ -20,6 +20,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const { allowedOrigins } = require('./confiq/origins');
 const { auth, adminOnly } = require('./middlewave/auth');
+const connect = require('./utils/connect');
 
 const app = express();
 // How many servers stand between the visitor and this one. Behind Next on Vercel and then Render, use 2.
@@ -52,6 +53,7 @@ app.use('/member', require('./route_member/member'));
 app.use('/admin_members', auth, adminOnly, require('./route_admin/members'));
 app.use('/admin_groups', auth, adminOnly, require('./route_admin/groups'));
 app.use('/admin_requests', auth, adminOnly, require('./route_admin/requests'));
+app.use('/admin_record', auth, adminOnly, require('./route_admin/record'));
 app.use('/admin_payments', auth, adminOnly, require('./route_admin/payments'));
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Not found.' }));
@@ -72,7 +74,7 @@ app.use((err, req, res, next) => {
 // Start
 // ===============================
 const port = process.env.PORT || 8080;
-mongoose.connect(process.env.MONGODB_URI)
+connect()
     .then(async () => {
         // The unique indexes stop double payments, so wait for them before serving
         await Promise.all(Object.values(mongoose.models).map((m) => m.init()));

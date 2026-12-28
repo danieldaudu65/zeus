@@ -1,9 +1,14 @@
 import type { MetadataRoute } from 'next'
 
-// Lets members add Zeus to their Home Screen and open it like an app
+// What phones use to install Zeus as an app
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Zeus Ajor', short_name: 'Zeus Ajor', start_url: '/app', display: 'standalone', background_color: '#04260f', theme_color: '#04260f',
-    icons: [{ src: '/icon.png', sizes: '1024x1024', type: 'image/png' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    id: '/app', name: 'Zeus Ajor', short_name: 'Zeus Ajor', description: 'Pay your round, watch the circle and see your cash-out day.',
+    start_url: '/app', scope: '/', display: 'standalone', orientation: 'portrait', lang: 'en', background_color: '#04260f', theme_color: '#04260f',
+    icons: [
+      { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icon-full.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
   }
 }
