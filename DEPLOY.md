@@ -92,12 +92,11 @@ If the build fails, open **Cloud Build**, then **History**. If the service doesn
 
 | Name | Value |
 |---|---|
-| `API_URL` | the Cloud Run address, without `/` at the end |
 | `NEXT_PUBLIC_WHATSAPP` | the admin number such as `2348030000000`. It turns on the "Message us on WhatsApp" button |
 
 4. Press **Deploy** and copy the website address.
 
-If you change `API_URL` later, deploy again. It is read when the site is built.
+The live server address is already in `web/next.config.ts`. If the server ever moves, change it there and push.
 
 ## 5. Connect the two
 
