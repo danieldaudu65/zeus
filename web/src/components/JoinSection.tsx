@@ -6,12 +6,12 @@ import type { FormEvent } from 'react'
 import JoinPanel from '@/components/JoinPanel'
 import { Button, Field, Notice } from '@/components/ui'
 import { api, messageOf, useLoad } from '@/lib/api'
+import { whatsapp } from '@/lib/contact'
 import { cycle, every, naira, totalPaid } from '@/lib/format'
 import { useInstall } from '@/lib/install'
 import { packages } from '@/lib/packages'
 import type { Frequency, OpenGroup, Terms } from '@/lib/types'
 
-const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP
 const same = (a: Terms, b: Terms) => a.frequency === b.frequency && a.contributionKobo === b.contributionKobo && a.payoutKobo === b.payoutKobo && a.paymentsPerRound === b.paymentsPerRound && a.slotsCount === b.slotsCount
 const pile = (kobo: number) => (kobo >= 20000000 ? 'coins3' : kobo >= 10000000 ? 'coins2' : 'coins1')
 
@@ -65,8 +65,8 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
             </>
           )}
         </>
-      ) : <p>This package has no open ajor on the website right now. {whatsapp ? '' : 'Ask an admin on WhatsApp.'}</p>}
-      {whatsapp && <a href={`https://wa.me/${whatsapp}`} className="py-2 font-extrabold underline underline-offset-4">Ask an admin on WhatsApp</a>}
+      ) : <p>This package has no open ajor on the website right now.</p>}
+      <a href={`https://wa.me/${whatsapp}`} className="py-2 font-extrabold underline underline-offset-4">Ask an admin on WhatsApp</a>
     </form>
   )
 }

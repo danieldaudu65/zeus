@@ -88,12 +88,7 @@ If the build fails, open **Cloud Build**, then **History**. If the service doesn
 
 1. **Add New**, then **Project**. Import `danieldaudu65/zeus`. This is a new project, separate from the prototype.
 2. **Root Directory:** `web`. Vercel finds Next.js by itself.
-3. Under **Environment Variables**, add:
-
-| Name | Value |
-|---|---|
-| `NEXT_PUBLIC_WHATSAPP` | the admin number such as `2348030000000`. It turns on the "Message us on WhatsApp" button |
-
+3. No environment variables are needed. The server address is in `web/next.config.ts` and the WhatsApp number is in `web/src/lib/contact.ts`.
 4. Press **Deploy** and copy the website address.
 
 The live server address is already in `web/next.config.ts`. If the server ever moves, change it there and push.

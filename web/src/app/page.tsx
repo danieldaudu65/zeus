@@ -8,11 +8,11 @@ import Reveal from '@/components/Reveal'
 import Stage from '@/components/Stage'
 import type { StageApi } from '@/components/Stage'
 import { Logo } from '@/components/ui'
+import { whatsapp } from '@/lib/contact'
 import { useSession } from '@/lib/session'
 
 const wrap = 'mx-auto w-full max-w-[1200px] px-5'
 const big = 'text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[50px]'
-const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP
 const sample = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, open: i === 8 }))
 
 const steps = [
@@ -24,7 +24,7 @@ const rules = [
   ['Pay by 6 PM.', 'A late payment has a ₦1,000 fee, and repeated delays can move your number down.'],
   ['Your first payment confirms your slot.', 'There is no refund after that. To leave, find someone to take over your slot.'],
   ['Verification comes before cash-out.', 'You will need ID details, a guarantor and a short call with an admin.'],
-  ['New members start at slots 7 to 10.', 'Finish an ajor without issues to qualify for earlier slots.'],
+  ['New members start from slot 7.', 'Finish an ajor without issues to qualify for earlier slots.'],
 ]
 
 /* eslint-disable @next/next/no-img-element */
@@ -94,8 +94,8 @@ export default function Site() {
         </section>
         <section id="contact" className="bg-go py-14 text-deep">
           <div className={`${wrap} flex flex-wrap items-center justify-between gap-6`}>
-            <div className="flex flex-col gap-2"><h2 className={big}>Talk to an admin</h2><p className="text-xl">{whatsapp ? 'Ask anything before you join. We reply on WhatsApp.' : 'Send Daniel or Hera a message on WhatsApp.'}</p></div>
-            {whatsapp && <a href={`https://wa.me/${whatsapp}`} className="key key-white flex items-center px-8 text-xl">Message us on WhatsApp</a>}
+            <div className="flex flex-col gap-2"><h2 className={big}>Talk to an admin</h2><p className="text-xl">Ask anything before you join. We reply on WhatsApp.</p></div>
+            <a href={`https://wa.me/${whatsapp}`} className="key key-white flex items-center px-8 text-xl">Message us on WhatsApp</a>
           </div>
         </section>
       </main>
