@@ -132,4 +132,6 @@ git commit -m "what changed"
 git push
 ```
 
+The **Actions** tab on GitHub shows if the push is healthy: a green tick is good, a red X means something broke. It only checks. It does not stop a broken push from going live.
+
 The server and website update in a few minutes. Run `npm test` in `Backend` and `npm run build` in `web` first, because a push goes straight to the live site.
