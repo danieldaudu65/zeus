@@ -71,7 +71,7 @@ Your computer keeps using its own test database, so tests never mix with real me
 | `PAY_BANK` | the bank name |
 | `PAY_ACCOUNT_NAME` | the account name |
 | `PAY_ACCOUNT_NUMBER` | the account number |
-| `EXTRA_CORS_ORIGINS` | leave this out for now, it comes in step 5 |
+| `EXTRA_CORS_ORIGINS` | not needed, step 5 covers it |
 
 Don't add `PORT`. To make the random text, run this on your computer:
 
@@ -95,7 +95,7 @@ The live server address is already in `web/next.config.ts`. If the server ever m
 
 ## 5. Connect the two
 
-In Cloud Run, open `zeus-api`, then **Edit & deploy new revision**. Add `EXTRA_CORS_ORIGINS` with the website address, such as `https://zeus-ajor.vercel.app`, without `/` at the end. Separate several addresses with commas.
+Add the website address to the `live` list in `Backend/confiq/origins.js`, without `/` at the end, then push. Do this again if you get your own domain.
 
 Until this is done, the website opens but signing in is refused.
 
