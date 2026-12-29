@@ -60,6 +60,7 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `web/public/sw.js` | Offline page and faster opening. Never keeps `/api` data |
 | `web/src/components/JoinSection.tsx` | Packages and the join form, on the website and on `/join` |
 | `Backend/utils/record.js` | Adds up the public record |
+| `web/src/three/dice.js` | Dice sound when the circle is rolled, made in code, with its on and off button |
 | `web/src/three/stage.js` | The live 3D: circle, coins, podium and their animations |
 | `web/src/components/Stage.tsx` | Puts the 3D on a page, with a still picture if 3D can't load |
 | `web/src/lib/packages.ts` | January packages shown on the website |

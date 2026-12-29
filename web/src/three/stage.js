@@ -2,6 +2,8 @@
  * The live 3D part. One canvas, three sets: the ajor circle, the logo with coins, and the podium.
  * Everything is built from simple shapes here, so there are no 3D files to download.
  */
+import { createDice } from './dice.js'
+
 const TAU = Math.PI * 2
 const clamp01 = (t) => Math.min(1, Math.max(0, t))
 const ease = {
@@ -214,6 +216,7 @@ export async function createStage(box, { onTap, touch = 'none' }) {
     view = views[name]
     if (view.set === shownSet) return
     shownSet = view.set
+    dice.show(shownSet === 'circle')
     for (const [k, s] of Object.entries(sets)) s.visible = k === view.set
     Object.assign(cam, { w: view.w, h: view.h, y: view.y, tilt: view.tilt })
     const s = sets[view.set]
@@ -226,6 +229,7 @@ export async function createStage(box, { onTap, touch = 'none' }) {
   }
 
   // ---------- turning and tapping ----------
+  const dice = createDice(box)
   let yaw = 0, yawTo = 0, spin = 0, drag = null, idle = performance.now(), swing = 0
   const face = (n) => { if (!pads[n - 1]) return; const want = -pads[n - 1].a; yawTo = want + Math.round((yaw - want) / TAU) * TAU; spin = 0; idle = performance.now() }
   const ray = new T.Raycaster()
@@ -234,7 +238,7 @@ export async function createStage(box, { onTap, touch = 'none' }) {
     if (!drag) return
     const dx = e.clientX - drag.last; drag.last = e.clientX
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7) drag.moved = true
-    if (drag.moved) { yawTo += dx * 0.011; spin = dx * 0.011; idle = performance.now() }
+    if (drag.moved) { yawTo += dx * 0.011; spin = Math.max(-0.4, Math.min(0.4, dx * 0.011)); idle = performance.now(); if (shownSet === 'circle') dice.start() }
   })
   const end = (e) => {
     canvas.style.cursor = ''
@@ -315,18 +319,22 @@ export async function createStage(box, { onTap, touch = 'none' }) {
   let before = performance.now(), loop = 0, seen = true
   function frame(now) {
     loop = requestAnimationFrame(frame)
-    const dt = Math.min(0.05, (now - before) / 1000); before = now
+    const dt = Math.min(0.1, (now - before) / 1000); before = now
     if (!seen || box.clientHeight < 2) return
     for (const t of running) {
       const k = clamp01((now - t.start) / t.ms)
       if (now >= t.start) t.step(t.curve(k))
       if (k >= 1) { running.delete(t); t.done() }
     }
-    if (!drag && Math.abs(spin) > 0.0004) { yawTo += spin; spin *= 0.94 }
+    if (!drag && Math.abs(spin) > 0.0004) { // the same roll on fast and slow phones
+      yawTo += spin * dt * 60; spin *= (calm.matches ? 0.9 : 0.955) ** (dt * 60); idle = now
+    }
     // When nobody touches it, the circle swings gently and keeps the same place in front
     const rest = !calm.matches && !drag && now - idle > 1500 ? Math.sin((now - idle - 1500) / 1700) * 0.24 : 0
     swing += (rest - swing) * (1 - Math.exp(-4 * dt))
-    yaw += (yawTo - yaw) * (calm.matches ? 1 : 1 - Math.exp(-9 * dt))
+    const turned = (yawTo - yaw) * (calm.matches ? 1 : 1 - Math.exp(-9 * dt))
+    yaw += turned
+    dice.roll(turned, dt, !!drag)
     circle.rotation.y = yaw + swing
     const sway = calm.matches ? 0 : Math.sin(now / 1100)
     heart.rotation.set(-0.12, -yaw - swing - 0.2 + sway * 0.12, 0); heart.position.y = 1.45 + sway * 0.05
@@ -350,7 +358,7 @@ export async function createStage(box, { onTap, touch = 'none' }) {
   const sight = new IntersectionObserver(([e]) => { seen = e.isIntersecting }); sight.observe(box) // rest when scrolled away
   loop = requestAnimationFrame(frame)
   function destroy() {
-    cancelAnimationFrame(loop); sizes.disconnect(); sight.disconnect(); canvas.remove(); renderer.dispose(); renderer.forceContextLoss()
+    cancelAnimationFrame(loop); sizes.disconnect(); sight.disconnect(); dice.destroy(); canvas.remove(); renderer.dispose(); renderer.forceContextLoss()
   }
   return {
     destroy, show, setCircle, face, nod, wave, dropIn, payCoin, cashOut, setPile, setPodium,
