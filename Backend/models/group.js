@@ -10,6 +10,7 @@ const groupSchema = new mongoose.Schema({
     startDate: { type: String, required: true },
     status: { type: String, enum: ['filling', 'active', 'completed'], default: 'filling' },
     currentRound: { type: Number, default: 0 },
+    announcedAt: { type: Date }, // when everyone was last told about this ajor
     rev: { type: Number, default: 0 }, // raised by every money action so two at once can't clash
 }, { timestamps: true });
 

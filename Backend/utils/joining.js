@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const Group = require('../models/group');
 const Slot = require('../models/slot');
 const User = require('../models/user');
@@ -7,6 +6,7 @@ const { loadGroup } = require('./groupView');
 const { withGroup, assignIn, log, notify } = require('./money');
 const { Problem, naira, newSetupCode } = require('./helpers');
 const { firstSlotFor } = require('./ajor');
+const { transact } = require('./push');
 
 const MAX_WAITING = 3; // per phone number
 
@@ -15,7 +15,7 @@ async function hasGoodRecord(userId) {
     const groups = await Slot.distinct('group', { user: userId });
     const views = await Promise.all((await Group.find({ _id: { $in: groups }, status: { $ne: 'filling' } }).select('_id')).map((g) => loadGroup(g._id)));
     const mine = (v) => v.rows.filter((r) => String(r.slot.user?._id) === String(userId));
-    return views.some((v) => v.group.status === 'completed') && views.every((v) => mine(v).every((r) => r.standing.oldDebt === 0));
+    return views.some((v) => v.group.status === 'completed') && views.every((v) => mine(v).every((r) => r.standing.oldDebt === 0 && r.standing.feeOwed === 0));
 }
 
 // Ajors that still have room. Slots this person may ask for are in joinSlots.
@@ -79,7 +79,7 @@ async function approveJoin(requestId, admin, slotNumber) {
 }
 
 async function rejectJoin(requestId, admin) {
-    return mongoose.connection.transaction(async (session) => {
+    return transact(async (session) => {
         const request = await JoinRequest.findOneAndUpdate(
             { _id: requestId, status: 'waiting' }, { status: 'rejected', handledBy: admin._id, handledAt: new Date() }, { session },
         ).populate('group', 'name');

@@ -42,7 +42,7 @@ router.post('/setup', limit, async (req, res) => {
     if (!(await checkSecret(user, req.body?.code, hash))) throw new Problem('Wrong or expired code. Ask an admin for a new one.', 401);
     const saved = await User.findOneAndUpdate(
         { _id: user._id, setupCodeHash: hash }, // works once only
-        { $set: { pinHash: await bcrypt.hash(pin, 10), failedLogins: 0 }, $unset: { setupCodeHash: 1, setupCodeExpires: 1, lockedUntil: 1 }, $inc: { tokenVersion: 1 } },
+        { $set: { pinHash: await bcrypt.hash(pin, 10), failedLogins: 0, noApp: false }, $unset: { setupCodeHash: 1, setupCodeExpires: 1, lockedUntil: 1 }, $inc: { tokenVersion: 1 } },
         { returnDocument: 'after' },
     );
     if (!saved) throw new Problem('This code has been used. Ask an admin for a new one.', 401);

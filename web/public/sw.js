@@ -35,3 +35,23 @@ self.addEventListener('fetch', (e) => {
   if (request.mode === 'navigate') e.respondWith(fetch(request).catch(() => caches.match(OFFLINE)))
   else if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/3d/') || url.pathname === '/icon.svg') e.respondWith(keptFirst(request))
 })
+
+// Notifications. The server sends { title, body, url }.
+self.addEventListener('push', (e) => {
+  let message = {}
+  try { message = e.data.json() } catch { /* show the plain one below */ }
+  e.waitUntil(self.registration.showNotification(message.title || 'Zeus Ajor', {
+    body: message.body || 'Open Zeus to see what is new.', icon: '/icon-192.png', data: { url: message.url || '/app' },
+  }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const url = new URL(e.notification.data?.url || '/app', location.origin).href
+  e.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    if (!open) return self.clients.openWindow(url)
+    await open.focus()
+    // Older iPhones can't move an open page, so they just come to the front
+    try { await open.navigate(url) } catch { /* stays on the same screen */ }
+  })())
+})

@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema({
     phone: { type: String, required: true, unique: true }, // 234XXXXXXXXXX
     role: { type: String, enum: ['member', 'admin', 'super_admin'], default: 'member' },
     active: { type: Boolean, default: true },
+    noApp: { type: Boolean, default: false }, // admins add this person's payments. Cleared when they set a PIN
 
     // PIN is empty until the member opens the app with their one-time setup code
     pinHash: { type: String, select: false },

@@ -1,0 +1,5 @@
+:root { color-scheme: light; --strip: 56px; }
+html { scroll-padding-top: var(--strip); }
+body { padding-top: var(--strip); }
+.h-dvh { height: calc(100dvh - var(--strip)); }
+.min-h-dvh { min-height: calc(100dvh - var(--strip)); }

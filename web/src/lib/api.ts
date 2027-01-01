@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-// Next passes /api on to the Express server. See next.config.ts
+// /api is passed on to the Express server: by public/api/index.php online, and by next.config.ts in "npm run dev"
 export const API = '/api'
 
 export class ApiError extends Error {

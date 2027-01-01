@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const Group = require('../models/group');
 const Slot = require('../models/slot');
 const Payment = require('../models/payment');
@@ -8,13 +7,14 @@ const Audit = require('../models/audit');
 const { loadGroup } = require('./groupView');
 const { Problem, naira } = require('./helpers');
 const ajor = require('./ajor');
+const { transact } = require('./push');
 
 /*
  * Every change to money goes through here, inside one database transaction,
  * so a payment and its ledger entries are saved together or not at all.
  */
 async function withGroup(groupId, work) {
-    return mongoose.connection.transaction(async (session) => {
+    return transact(async (session) => {
         const locked = await Group.findByIdAndUpdate(groupId, { $inc: { rev: 1 } }, { session });
         if (!locked) throw new Problem('Ajor not found.', 404);
         return work(await loadGroup(groupId, session), session);
@@ -25,6 +25,7 @@ const log = (session, by, action, group, details) => Audit.create([{ by: by._id,
 
 const notify = (session, users, text) => {
     const ids = [...new Set(users.filter(Boolean).map((u) => String(u._id || u)))];
+    session.outbox?.push(...ids.map((user) => ({ user, text }))); // sent to their phones once this is saved
     return ids.length ? Notification.insertMany(ids.map((user) => ({ user, text })), { session }) : null;
 };
 
@@ -64,7 +65,7 @@ async function confirmPayment(paymentId, admin, { transferredAt, reference } = {
 }
 
 async function rejectPayment(paymentId, admin, reason) {
-    return mongoose.connection.transaction(async (session) => {
+    return transact(async (session) => {
         const payment = await Payment.findOneAndUpdate(
             { _id: paymentId, status: 'submitted' },
             { $set: { status: 'rejected', reason, handledBy: admin._id, handledAt: new Date() }, $unset: { reference: 1 } },
@@ -104,7 +105,7 @@ async function openRound({ group, rows }, admin, session) {
         type: 'due', amountKobo: -ajor.roundDue(group), by: admin._id,
     })), { session });
     const payee = rows[group.currentRound - 1];
-    await notify(session, rows.map((r) => r.slot.user), `${group.name}: round ${group.currentRound} has started. Slot ${payee.number} cashes out on ${payee.date}.`);
+    await notify(session, rows.map((r) => r.slot.user), `${group.name}: round ${group.currentRound} has started. Slot ${payee.number} cashes out on ${ajor.niceDate(payee.date)}.`);
     await log(session, admin, 'round.open', group._id, { round: group.currentRound });
 }
 
@@ -155,13 +156,32 @@ const cashOut = (groupId, admin, { expectedKobo, reference, overrideReason }) =>
     }
     const { slot } = rows[group.currentRound - 1];
     const base = { group: group._id, slot: slot._id, user: slot.user._id, round: group.currentRound, by: admin._id };
-    const entries = [{ ...base, type: 'payout', amountKobo: -check.payKobo, note: reference }];
+    const undone = rows[group.currentRound - 1].entries.filter((e) => e.type === 'payout_undone' && e.round === group.currentRound).length;
+    const entries = [{ ...base, type: 'payout', amountKobo: -check.payKobo, note: reference, ...(undone ? { take: undone } : {}) }];
     if (check.owedKobo) entries.push({ ...base, type: 'deduction', amountKobo: check.owedKobo, note: 'Taken from the payout' });
     await Ledger.insertMany(entries, { session });
     await Slot.updateOne({ _id: slot._id }, { cashedOutAt: new Date() }, { session });
     await notify(session, [slot.user], `Your ${naira(check.payKobo)} cash-out for ${group.name} has been sent.${check.owedKobo ? ` ${naira(check.owedKobo)} you owed was taken out.` : ''}`);
     await notify(session, rows.map((r) => r.slot.user).filter((u) => String(u._id) !== String(slot.user._id)), `${group.name}: slot ${slot.number} has been paid.`);
     await log(session, admin, 'cashout', group._id, { slot: slot.number, payKobo: check.payKobo, owedKobo: check.owedKobo, overrideReason });
+});
+
+// For a cash-out recorded by mistake. Only possible until the next round starts.
+const undoCashOut = (groupId, admin, reason) => withGroup(groupId, async ({ group, rows }, session) => {
+    if (admin.role !== 'super_admin') throw new Problem('Only a super admin can undo a cash-out.', 403);
+    const row = rows[group.currentRound - 1];
+    if (group.status !== 'active' || !row?.slot.cashedOutAt) throw new Problem('There is no cash-out to undo in this round.', 409);
+    const cancelled = new Set(row.entries.filter((e) => e.undoes).map((e) => String(e.undoes)));
+    const live = row.entries.filter((e) => e.round === group.currentRound && ['payout', 'deduction'].includes(e.type) && !cancelled.has(String(e._id)));
+    await Ledger.insertMany(live.map((e) => ({
+        group: group._id, slot: row.slot._id, user: e.user, round: group.currentRound,
+        type: `${e.type}_undone`, amountKobo: -e.amountKobo, undoes: e._id, note: reason, by: admin._id,
+    })), { session });
+    await Slot.updateOne({ _id: row.slot._id }, { $unset: { cashedOutAt: 1 } }, { session });
+    const paid = live.find((e) => e.type === 'payout');
+    await notify(session, [row.slot.user], `Your ${naira(-paid.amountKobo)} cash-out for ${group.name} was recorded by mistake and has been removed. ${reason}`);
+    await notify(session, rows.map((r) => r.slot.user).filter((u) => String(u._id) !== String(row.slot.user._id)), `${group.name}: slot ${row.number} was marked as paid by mistake. That has been corrected.`);
+    await log(session, admin, 'cashout.undo', group._id, { slot: row.number, payKobo: -paid.amountKobo, reason });
 });
 
 const addFee = (groupId, admin, { slotNumber, amountKobo, waive, reason }) => withGroup(groupId, async ({ group, rows }, session) => {
@@ -199,7 +219,7 @@ async function assignIn({ group, rows }, session, admin, slotNumber, user) {
         change.$push = { pastHolders: { user: old._id, fromRound: slot.fromRound, toRound: group.currentRound, paidKobo, leftAt: new Date() } };
     }
     await Slot.updateOne({ _id: slot._id }, change, { session });
-    if (user) await notify(session, [user], `You have slot ${slot.number} in ${group.name}. Cash-out date: ${slot.date}.`);
+    if (user) await notify(session, [user], `You have slot ${slot.number} in ${group.name}. Cash-out date: ${ajor.niceDate(slot.date)}.`);
     await log(session, admin, 'slot.assign', group._id, { slot: slotNumber, from: old?._id, to: user?._id });
 }
 const assignSlot = (groupId, admin, slotNumber, user) => withGroup(groupId, (view, session) => assignIn(view, session, admin, slotNumber, user));
@@ -209,14 +229,14 @@ const moveDate = (groupId, admin, slotNumber, date, reason) => withGroup(groupId
     const row = rows.find((r) => r.number === slotNumber);
     if (!row || row.slot.cashedOutAt || group.status === 'completed') throw new Problem('That date can no longer change.');
     const previous = rows.find((r) => r.number === slotNumber - 1);
-    if (previous && date <= previous.date) throw new Problem(`The date must be after slot ${previous.number}'s, ${previous.date}.`);
+    if (previous && date <= previous.date) throw new Problem(`The date must be after slot ${previous.number}'s, ${ajor.niceDate(previous.date)}.`);
     const days = Math.round((Date.parse(date) - Date.parse(row.date)) / 86400000);
     if (!days) return;
     for (const r of rows.filter((x) => x.number >= slotNumber)) {
         await Slot.updateOne({ _id: r.slot._id }, { date: ajor.addDays(r.date, days) }, { session });
     }
-    await notify(session, rows.map((r) => r.slot.user), `${group.name}: slot ${slotNumber} now cashes out on ${date}, and later dates moved too. ${reason}`);
+    await notify(session, rows.map((r) => r.slot.user), `${group.name}: slot ${slotNumber} now cashes out on ${ajor.niceDate(date)}, and later dates moved too. ${reason}`);
     await log(session, admin, 'date.move', group._id, { slot: slotNumber, from: row.date, to: date, reason });
 });
 
-module.exports = { withGroup, assignIn, log, notify, checkSplit, confirmPayment, rejectPayment, reversePayment, startGroup, nextRound, cashOutCheck, cashOut, addFee, assignSlot, moveDate };
+module.exports = { withGroup, assignIn, log, notify, checkSplit, confirmPayment, rejectPayment, reversePayment, startGroup, nextRound, cashOutCheck, cashOut, undoCashOut, addFee, assignSlot, moveDate };

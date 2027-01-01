@@ -5,7 +5,7 @@ Website and app for running the ajor. `PROJECT.md` has the full background, deci
 - `Backend` is the Express server, with MongoDB
 - `web` is the Next.js website and app
 - `brand` has the final logo files
-- `prototype` is the demo with sample data, live on Vercel
+- `prototype` is the demo with sample data, live online
 
 ## Run it on your computer
 
@@ -42,7 +42,7 @@ Open http://localhost:3000. Choose **Sign in**, then **First time here**, and en
 
 ## Going live
 
-Follow `DEPLOY.md`. It covers GitHub, MongoDB Atlas, Google Cloud Run and Vercel, step by step.
+Follow `DEPLOY.md`. It covers GitHub, MongoDB Atlas, Google Cloud Run and the website hosting (cPanel), step by step.
 
 ## Test the money rules
 

@@ -6,16 +6,16 @@ import '@fontsource/red-hat-display/800.css'
 import '@fontsource/red-hat-display/900.css'
 import './globals.css'
 import NoZoom from '@/components/NoZoom'
+import PushSync from '@/components/PushSync'
 import PwaSetup from '@/components/PwaSetup'
 import { EARLY_INSTALL } from '@/lib/early'
 import { SessionProvider } from '@/lib/session'
 
 const text = 'Join a savings circle, pay the same amount as everyone else, and collect the full payout when it is your turn.'
-const host = process.env.VERCEL_PROJECT_PRODUCTION_URL
 
 // The picture for WhatsApp previews is opengraph-image.jpg in this folder
 export const metadata: Metadata = {
-  metadataBase: new URL(host ? `https://${host}` : 'http://localhost:3000'),
+  metadataBase: new URL('https://zeusajor.name.ng'),
   title: { default: 'Zeus Ajor', template: '%s, Zeus Ajor' },
   description: text,
   openGraph: { siteName: 'Zeus Ajor', type: 'website', title: 'Zeus Ajor: your place in the circle is open', description: text },
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {/* Chrome can offer to install before the page is ready, so keep that offer */}
         <script dangerouslySetInnerHTML={{ __html: EARLY_INSTALL }} />
-        <NoZoom /><PwaSetup /><SessionProvider>{children}</SessionProvider></body>
+        <NoZoom /><PwaSetup /><SessionProvider><PushSync />{children}</SessionProvider></body>
     </html>
   )
 }

@@ -64,7 +64,7 @@ export default function Stage({ view, slots, coins = 4, podium, onTap, api, onRe
 
   const still = { circle: 'hero', close: 'hero', purse: 'tile', podium: 'podium' }[view]
   return (
-    <div ref={box} style={height === undefined ? undefined : { height: `${height}%` }} className={`relative [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:h-full [&_canvas]:w-full [&_canvas]:cursor-grab ${className}`}>
+    <div ref={box} style={height === undefined ? undefined : { height: `${height}%` }} className={`relative [&_canvas]:absolute [&_canvas]:inset-0 [&_canvas]:h-full [&_canvas]:w-full [&_canvas]:cursor-grab ${height === 0 ? 'overflow-hidden' : ''} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {!stage && <img src={`/3d/${still}.webp`} alt="" className="absolute inset-0 h-full w-full object-contain p-2" />}
       {children}

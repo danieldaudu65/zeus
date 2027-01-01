@@ -6,8 +6,10 @@ import HomeTab from '@/components/HomeTab'
 import JoinTab from '@/components/JoinTab'
 import type { JoinData } from '@/components/JoinTab'
 import Pay from '@/components/Pay'
+import Picker from '@/components/Picker'
 import Stage from '@/components/Stage'
 import type { StageApi, StageSlot } from '@/components/Stage'
+import { PushSetting } from '@/components/PushAsk'
 import { Alerts, Rank, Slots } from '@/components/Tabs'
 import { Button, Loading, Logo } from '@/components/ui'
 import { useLoad } from '@/lib/api'
@@ -32,7 +34,7 @@ const memory = {
   set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private browsing */ } },
 }
 const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* not supported */ } }
-const roundsPaid = (g?: MemberGroup) => (g && g.currentRound ? g.currentRound - (g.mySlots.every((s) => !s.owed) ? 0 : 1) : 0)
+const roundsPaid = (g?: MemberGroup) => (g && g.currentRound ? g.currentRound - (g.mySlots.every((s) => s.status === 'paid') ? 0 : 1) : 0)
 
 export default function MemberApp() {
   const { user, signOut } = useSession()
@@ -54,6 +56,9 @@ export default function MemberApp() {
 
   const group = data?.groups.find((g) => g.id === chosen) ?? data?.groups[0]
   const joining = join.data?.groups.find((g) => g.id === joinId) ?? join.data?.groups[0]
+
+  // A notification about a new ajor opens the Join screen
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('tab') === 'join') setTab('join') }, [])
 
   // Look for news every 20 seconds while the app is open
   const reloadJoin = join.reload
@@ -156,6 +161,7 @@ export default function MemberApp() {
             </div>
           ) : tab === 'alerts' ? (
             <>
+              <PushSetting />
               <Alerts />
               <div className="mt-8 flex flex-wrap gap-3">
                 {user?.role !== 'member' && <Link href="/admin" className="key key-white flex items-center px-5">Admin screen</Link>}
@@ -169,11 +175,7 @@ export default function MemberApp() {
           ) : (
             <>
               {data.groups.length > 1 && (
-                <label className="mb-4 block"><span className="sr-only">Choose an ajor</span>
-                  <select value={group.id} onChange={(e) => setChosen(e.target.value)} className="h-12 w-full rounded-2xl border-2 border-line bg-deep px-3 text-[17px] font-bold">
-                    {data.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
-                </label>
+                <div className="mb-4"><Picker dark hideLabel label="Choose an ajor" value={group.id} onChange={setChosen} options={data.groups.map((g) => ({ value: g.id, label: g.name }))} /></div>
               )}
               {tab === 'home' && <HomeTab g={group} pay={() => go('pay')} />}
               {tab === 'slots' && <Slots g={group} pick={(n) => { scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }); tapMember(n) }} />}

@@ -23,17 +23,34 @@ The app replaces the roster that admins retype by hand. WhatsApp stays the place
 - The website and app moved from Vite to **Next.js**, in the `web` folder. Express is still the server. `Frontend` is the old Vite version and can be deleted.
 - Green 3D look, icons in the phone's bottom bar, live 3D circle, coins, podium and a cash-out celebration, all using real data.
 - People can ask to join on the website or in the app. An admin approves each request.
-- **Installable app, same idea as cds-pass.** Anyone can look around the website. On a phone, joining and signing in ask for the app first. Laptops use the browser, so admins are not blocked. The check is off during `npm run dev`. It is a screen in the browser, not a security rule: the server does not know if the app is installed.
+- **Installable app, same idea as cds-pass.** Anyone can look around the website. On a phone, signing in asks for the app first. Asking for a slot doesn't (changed 1 January 2027). Laptops use the browser, so admins are not blocked. The check is off during `npm run dev`. It is a screen in the browser, not a security rule: the server does not know if the app is installed.
 - **Public record** of total cash-outs. It adds real payouts in the app to past ajors that the super admin types in on the Today page. Nothing shows until there is a real amount. Never fill it with made-up numbers.
 - More animation: opening screen, counting numbers, sections that slide in, live podium on the website.
-- `prototype` is a separate demo with sample data, live at https://prototype-chi-cyan.vercel.app. It is not connected to the server.
+- `prototype-app` makes `zeus-prototype.html`: the real screens from `web/src` with a pretend server and made-up members. Its README says how to build it.
+- `prototype` is an older, separate demo with sample data, live at https://prototype-chi-cyan.vercel.app. It is not connected to the server.
+
+**Added on 31 December 2026** (on Daniel's computer. Check git to see if it has been pushed)
+- **Notifications** on phones, even when the app is closed. The installed app asks with its own card first, then the phone's question. "Not now" asks again after 3 days, and Alerts has a button too.
+- **Tell everyone** about a new ajor, when creating it or later from its page. At most once in 12 hours. Also a ready WhatsApp post.
+- **Members without the app:** added with a phone number and no code. Admins add their payments, and a WhatsApp link opens a ready update for them. **New code** moves them to the app later.
+- **Late fees are kept apart from rounds**, so a fee never makes a paid round look unpaid.
+- **A debt taken from a cash-out** no longer marks every later round late.
+- **Confirming** a receipt asks for the time the bank shows. The same receipt file is refused twice in one ajor, and look-alike payments show a warning.
+
+**Added on 1 January 2027**
+- **Payment reminders** (`Backend/utils/reminders.js`): the day before a round closes, on the day, and once after 6 PM, between 8 AM and 9 PM. Only people who still owe, and not those with a receipt waiting. They need a timer on the hosting, see step 7 in `DEPLOY.md`. Without it, no reminders go out.
+- **Undo a cash-out:** super admin only, and only until the next round starts. It adds `payout_undone` and `deduction_undone` entries. A cash-out recorded again gets a `take` number, which is part of the ledger's unique rule.
+- **Remove a member:** refused while they hold a slot in an unfinished ajor or have a payment waiting. Adding the same number again brings the account back.
+- **People ask for a slot without installing.** They install after an admin approves.
+- Home page: slot planner, app screens, questions. Our own dropdown (`Picker.tsx`) replaces every browser dropdown.
+
+**Hosting (changed 31 December 2026):** Vercel is no longer used for the website. `npm run pack` in `web` makes `zeus-website.zip` (plain files) for cPanel hosting at https://zeusajor.name.ng. `web/public/api/index.php` passes /api to the server on Cloud Run. There is no Next server online, so no server-side pages, rewrites or new dynamic folders: use `?id=` like `/admin/groups/view/?id=`. On 1 January the address did not open yet, and nothing since 29 December had been pushed. Check with Daniel. Send members only that address, because an installed app and its notifications stay tied to it. On 31 December it had no open ajor.
 
 **Not done**
-- The Next version has only been run in Claude's test environment, not on Daniel's computer or a real iPhone.
-- It is not online, and no real member or money is in it.
+- Notifications have been tested with a stand-in for Google's and Apple's servers, not on a real Android or iPhone.
 - The code is on GitHub (danieldaudu65/zeus). `DEPLOY.md` has the hosting steps.
 - Installing has been checked with Chrome's own install test, not on a real Android or iPhone.
-- Not built: push notifications, automatic reminders, automatic late fees, gifts, badges, trust levels, pairing, Oblee plans, undoing a cash-out, and a screen to remove a member.
+- Not built: automatic late fees, gifts, badges, trust levels, pairing and Oblee plans.
 
 ## 3. The code
 
@@ -59,6 +76,11 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `web/src/lib/install.ts`, `components/InstallGate.tsx` | Decides who must install, and shows the steps for Android, iPhone and WhatsApp's browser |
 | `web/public/sw.js` | Offline page and faster opening. Never keeps `/api` data |
 | `web/src/components/JoinSection.tsx` | Packages and the join form, on the website and on `/join` |
+| `Backend/utils/push.js` | Sends notifications after the money is saved. Its keys are made once and kept in the database (`push_keys`). Never delete them, or every phone stops getting notifications |
+| `Backend/utils/announce.js` | Tells everyone about a new ajor |
+| `Backend/utils/duplicates.js` | Finds payments that look the same |
+| `Backend/tests/flow.test.js` | A whole ajor through the real server. Needs its own test database, which it wipes |
+| `web/src/lib/push.ts`, `components/PushAsk.tsx` | Turning notifications on |
 | `Backend/utils/record.js` | Adds up the public record |
 | `web/src/three/dice.js` | Dice sound when the circle is rolled, made in code, with its on and off button |
 | `web/src/three/stage.js` | The live 3D: circle, coins, podium and their animations |
@@ -71,6 +93,7 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | Start of address | Who can use it |
 |---|---|
 | `/public` | Anyone |
+| `/push` | Anyone. Links a phone to whoever is signed in on it |
 | `/auth` | Sign in, first-time setup, sign out, current user |
 | `/member` | Signed-in members, for their own ajors only |
 | `/admin_members`, `/admin_groups`, `/admin_payments`, `/admin_requests` | Admins |
@@ -93,7 +116,7 @@ cd ..\web
 npm run build
 ```
 
-`npm test` covers the ajor rules only. The full payment flow was tested with temporary scripts that are not in this folder, so test money changes by hand with made-up members. Never test on the real database.
+`npm test` covers the ajor rules only. For the full payment flow, set `TEST_MONGODB_URI` to an empty database whose name ends in `_test` and run `npm run test:flow`. **It wipes that database**, so never point it at the real one.
 
 MongoDB must support transactions. Atlas does. A local MongoDB must run as a replica set.
 
@@ -103,7 +126,7 @@ MongoDB must support transactions. Atlas does. A local MongoDB must run as a rep
 2. **Never edit or delete a ledger entry.** Fix a mistake with a reversal.
 3. **Every money change goes through `utils/money.js`**, inside its transaction. This is what stops two taps counting twice.
 4. **Balances and points are calculated on the server** from the ledger and confirmed payments. Don't store a balance.
-5. **A payment clears old debt first**, then this round, then becomes credit.
+5. **A payment clears old debt first**, then this round, then late fees, then becomes credit.
 6. **Round 4 is the round in which slot 4 cashes out.** There is no separate round record.
 7. **The deadline is 6 PM Lagos time** on cash-out day. On-time is judged by when the money was sent, not when an admin confirmed it.
 8. **Points reward paying on time, never paying more.** Someone with two slots gets the average.
@@ -149,9 +172,9 @@ More questions are in `PROJECT.md`, sections 11 and 22.
 2. Have Daniel and Hera try a full ajor with made-up members, then fix what confuses them.
 3. Get Daniel's answers to section 7.
 4. Add a way to undo a cash-out recorded by mistake.
-5. Put it online with the website and server on the same main domain and database backups on.
+5. Turn on database backups before real members use it.
 6. Pilot one ₦550 group beside WhatsApp for two rounds. Both records must match.
-7. Add push reminders, then gifts.
+7. Add automatic payment reminders, then gifts.
 
 **Keep in view**
 - Zeus Oblee pays out on 25 December 2026. It is not in the app.
@@ -185,4 +208,5 @@ After each piece of work, update sections 2, 7 and 8, and add a line here.
 |---|---|
 | 23 Dec 2026 | First version of the server, website, logo files and documents |
 | 28 Dec 2026 | Green 3D design, demo on Vercel, move to Next.js, joining, live 3D in the real app |
+| 31 Dec 2026 | Notifications, telling everyone about a new ajor, members without the app, and four payment fixes |
 | 28 Dec 2026 | Chosen hosting: server on Google Cloud Run in its own project, sharing cds-pass's billing account; database stays on MongoDB Atlas; website on Vercel. Added `Backend/Dockerfile`. Not deployed yet |

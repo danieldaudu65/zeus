@@ -1,17 +1,21 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/user');
 
-async function auth(req, res, next) {
+// The signed-in person, or null
+async function whoIs(req) {
     let decoded;
     try {
         decoded = jwt.verify(req.cookies?.token || '', process.env.JWT_SECRET);
     } catch {
-        return res.status(401).json({ success: false, message: 'Please sign in.' });
+        return null;
     }
     const user = await User.findById(decoded.id);
-    if (!user || !user.active || user.tokenVersion !== decoded.v) {
-        return res.status(401).json({ success: false, message: 'Please sign in again.' });
-    }
+    return user && user.active && user.tokenVersion === decoded.v ? user : null;
+}
+
+async function auth(req, res, next) {
+    const user = await whoIs(req);
+    if (!user) return res.status(401).json({ success: false, message: 'Please sign in.' });
     req.user = user;
     next();
 }
@@ -23,4 +27,4 @@ function adminOnly(req, res, next) {
     next();
 }
 
-module.exports = { auth, adminOnly, isAdmin };
+module.exports = { whoIs, auth, adminOnly, isAdmin };

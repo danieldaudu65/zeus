@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const receiptSchema = new mongoose.Schema({
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     mime: { type: String, required: true },
+    hash: { type: String, index: true }, // the same file always gives the same hash
     data: { type: Buffer, required: true },
 }, { timestamps: true });
 

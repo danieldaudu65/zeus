@@ -7,6 +7,7 @@ const Payment = require('../models/payment');
 const Audit = require('../models/audit');
 const ajor = require('../utils/ajor');
 const money = require('../utils/money');
+const { announce } = require('../utils/announce');
 const { loadGroup, groupInfo, leaderboard } = require('../utils/groupView');
 const { Problem, toKobo, cleanDate, cleanId, needText } = require('../utils/helpers');
 
@@ -45,7 +46,9 @@ router.post('/', async (req, res) => {
         await Audit.create([{ by: req.user._id, action: 'group.create', group: group._id, details: data }], { session });
         return group._id;
     });
-    res.status(201).json({ success: true, id });
+    // The ajor is saved by now, so a problem here must not look like a failed save
+    const phones = b.tell === 'yes' ? await announce(id, req.user).catch((err) => { console.error(err); return 0; }) : null;
+    res.status(201).json({ success: true, id, phones });
 });
 
 router.get('/:id', async (req, res) => {
@@ -56,13 +59,17 @@ router.get('/:id', async (req, res) => {
         group: groupInfo(view),
         slots: view.rows.map((r) => ({
             id: r.slot._id, number: r.number, date: r.date, originalDate: r.slot.originalDate, name: r.name, userId: r.slot.user?._id || null,
-            verified: !!r.slot.user?.verifiedAt, cashedOut: !!r.slot.cashedOutAt, ...r.standing,
+            verified: !!r.slot.user?.verifiedAt, noApp: !!r.slot.user?.noApp, phone: r.slot.user?.phone || null, cashedOut: !!r.slot.cashedOutAt, ...r.standing,
         })),
         cashOut: view.group.status === 'active' ? money.cashOutCheck(view) : null,
         roster: view.group.currentRound ? ajor.rosterText(view.group, view.rows) : '',
         board: await leaderboard(view),
         payments: payments.map((p) => ({ id: p._id, name: p.user?.name, amountKobo: p.amountKobo, status: p.status, at: p.transferredAt, receipt: p.receipt })),
     });
+});
+
+router.post('/:id/announce', async (req, res) => {
+    res.json({ success: true, phones: await announce(cleanId(req.params.id), req.user) });
 });
 
 router.post('/:id/start', async (req, res) => {
@@ -81,6 +88,11 @@ router.post('/:id/cash-out', async (req, res) => {
         reference: needText(req.body?.reference, 'Enter the transfer reference.'),
         overrideReason: String(req.body?.overrideReason || '').trim().slice(0, 200),
     });
+    res.json({ success: true });
+});
+
+router.post('/:id/undo-cash-out', async (req, res) => {
+    await money.undoCashOut(cleanId(req.params.id), req.user, needText(req.body?.reason, 'Write a reason. Members will see it.'));
     res.json({ success: true });
 });
 

@@ -1,6 +1,11 @@
 const router = require('express').Router();
 const User = require('../models/user');
+const PushDevice = require('../models/pushDevice');
 const Audit = require('../models/audit');
+const Slot = require('../models/slot');
+const Payment = require('../models/payment');
+const JoinRequest = require('../models/joinRequest');
+const { transact } = require('../utils/push');
 const { Problem, cleanPhone, cleanId, needText, newSetupCode, publicUser } = require('../utils/helpers');
 
 const log = (req, action, user, details) => Audit.create({ by: req.user._id, action, details: { user: user._id, ...details } });
@@ -14,18 +19,27 @@ async function findMember(req) {
 
 router.get('/', async (req, res) => {
     const users = await User.find({ active: true }).select('+pinHash').sort('name');
-    res.json({ success: true, members: users.map((u) => ({ ...publicUser(u), joined: !!u.pinHash })) });
+    const withAlerts = new Set((await PushDevice.distinct('user')).map(String));
+    res.json({ success: true, members: users.map((u) => ({ ...publicUser(u), joined: !!u.pinHash, noApp: u.noApp, alerts: withAlerts.has(String(u._id)) })) });
 });
 
-// Returns a one-time setup code for the admin to send on WhatsApp
+// Returns a one-time setup code for the admin to send on WhatsApp.
+// Someone who won't use the app gets no code, and admins add their payments.
 router.post('/', async (req, res) => {
     const role = req.body?.role === 'admin' ? 'admin' : 'member';
     if (role === 'admin' && req.user.role !== 'super_admin') throw new Problem('Only a super admin can add an admin.', 403);
-    const { code, ...secret } = await newSetupCode();
+    const noApp = role === 'member' && req.body?.app === 'no';
+    const { code, ...secret } = noApp ? { code: null } : await newSetupCode();
     const phone = cleanPhone(req.body?.phone);
-    if (await User.exists({ phone })) throw new Problem('That phone number is already added.', 409);
-    const user = await User.create({ name: needText(req.body?.name, 'Enter a name.').slice(0, 60), phone, role, ...secret });
-    await log(req, 'member.add', user, { role });
+    const name = needText(req.body?.name, 'Enter a name.').slice(0, 60);
+    const old = await User.findOne({ phone });
+    if (old?.active) throw new Problem('That phone number is already added.', 409);
+    // Someone who was removed comes back to the same account, so their history stays together
+    const user = old
+        ? await User.findOneAndUpdate({ _id: old._id, active: false }, { $set: { name, role, noApp, active: true, failedLogins: 0, ...secret }, $unset: { verifiedAt: 1, verifiedBy: 1, lockedUntil: 1 } }, { returnDocument: 'after' })
+        : await User.create({ name, phone, role, noApp, ...secret });
+    if (!user) throw new Problem('That phone number is already added.', 409);
+    await log(req, old ? 'member.return' : 'member.add', user, { role, noApp });
     res.status(201).json({ success: true, member: publicUser(user), code });
 });
 
@@ -42,6 +56,25 @@ router.post('/:id/verify', async (req, res) => {
     const verified = req.body?.verified !== false;
     await User.updateOne({ _id: user._id }, verified ? { verifiedAt: new Date(), verifiedBy: req.user._id } : { $unset: { verifiedAt: 1, verifiedBy: 1 } });
     await log(req, verified ? 'member.verify' : 'member.unverify', user);
+    res.json({ success: true });
+});
+
+// Closes an account. Past payments and ajors stay on record.
+router.post('/:id/remove', async (req, res) => {
+    const user = await findMember(req);
+    if (String(user._id) === String(req.user._id)) throw new Problem('You cannot remove yourself.');
+    if (user.role === 'super_admin') throw new Problem('A super admin cannot be removed here.', 403);
+    await transact(async (session) => {
+        const slots = await Slot.find({ user: user._id }).populate('group', 'name status').session(session);
+        const held = slots.filter((s) => s.group && s.group.status !== 'completed').map((s) => `slot ${s.number} in ${s.group.name}`);
+        if (held.length) throw new Problem(`${user.name} still has ${held.join(', ')}. Give it to someone else, or wait until that ajor ends.`, 409);
+        if (await Payment.exists({ user: user._id, status: 'submitted' }).session(session)) throw new Problem('Confirm or reject their waiting payment first.', 409);
+        // The raised version signs them out everywhere
+        await User.updateOne({ _id: user._id }, { $set: { active: false }, $unset: { pinHash: 1, setupCodeHash: 1, setupCodeExpires: 1 }, $inc: { tokenVersion: 1 } }, { session });
+        await PushDevice.deleteMany({ user: user._id }, { session });
+        await JoinRequest.updateMany({ phone: user.phone, status: 'waiting' }, { status: 'rejected', handledBy: req.user._id, handledAt: new Date() }, { session });
+        await Audit.create([{ by: req.user._id, action: 'member.remove', details: { user: user._id } }], { session });
+    });
     res.json({ success: true });
 });
 

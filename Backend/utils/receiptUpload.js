@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const multer = require('multer');
 const Receipt = require('../models/receipt');
 const { Problem } = require('./helpers');
@@ -13,10 +14,12 @@ function realType(b) {
     return null;
 }
 
+const hashOf = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
+
 async function saveReceipt(file, userId) {
     const mime = file && realType(file.buffer);
     if (!mime) throw new Problem('Upload the receipt as a photo or PDF.');
-    return Receipt.create({ user: userId, mime, data: file.buffer });
+    return Receipt.create({ user: userId, mime, data: file.buffer, hash: hashOf(file.buffer) });
 }
 
 module.exports = { upload, saveReceipt };

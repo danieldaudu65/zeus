@@ -14,7 +14,7 @@ async function pastRecord() {
 }
 
 async function trackRecord() {
-    const [sums] = await Ledger.aggregate([{ $match: { type: 'payout' } }, { $group: { _id: null, kobo: { $sum: '$amountKobo' }, count: { $sum: 1 } } }]);
+    const [sums] = await Ledger.aggregate([{ $match: { type: { $in: ['payout', 'payout_undone'] } } }, { $group: { _id: null, kobo: { $sum: '$amountKobo' }, count: { $sum: { $cond: [{ $eq: ['$type', 'payout'] }, 1, -1] } } } }]);
     const finished = await Group.countDocuments({ status: 'completed' });
     const past = (await pastRecord()) || NONE;
     return {

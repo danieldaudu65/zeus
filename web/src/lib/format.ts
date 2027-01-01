@@ -10,7 +10,8 @@ export const moment = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' })
 
 const HOUR = 3600000
-export const lagosNow = () => new Date(Date.now() + HOUR).toISOString().slice(0, 16) // for <input type="datetime-local">
+export const toLagos = (iso: string) => new Date(Date.parse(iso) + HOUR).toISOString().slice(0, 16) // for <input type="datetime-local">
+export const lagosNow = () => toLagos(new Date().toISOString())
 export const fromLagos = (local: string) => new Date(`${local}:00+01:00`).toISOString()
 export const daysUntil = (date: string) => Math.round((Date.parse(date) - Date.parse(lagosNow().slice(0, 10))) / (24 * HOUR))
 

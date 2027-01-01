@@ -1,0 +1,4 @@
+# Every /api address goes to index.php
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !index\.php$
+RewriteRule ^ index.php [L]

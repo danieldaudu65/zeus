@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { promptInstall, useInstall } from '@/lib/install'
+import { PushAsk } from './PushAsk'
 import Splash from './Splash'
 import { Button, CopyButton } from './ui'
 
@@ -16,19 +17,19 @@ const Steps = ({ list }: { list: ReactNode[] }) => (
   </ol>
 )
 
-// On phones, people join and sign in only from the installed app. Laptops use the browser.
+// On phones, members sign in only from the installed app. Asking for a slot needs no app. Laptops use the browser.
 export default function InstallGate({ children }: { children: ReactNode }) {
   const { ready, need, canPrompt, justInstalled, where } = useInstall()
   const [busy, setBusy] = useState(false)
   if (!ready) return <Splash />
-  if (!need) return children
+  if (!need) return <>{children}<PushAsk /></>
 
   return (
     <main className="app flex min-h-dvh flex-col items-center overflow-hidden bg-deep px-5 pt-[calc(28px+env(safe-area-inset-top))] pb-[calc(28px+env(safe-area-inset-bottom))] text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <span className="drop"><img src="/3d/tile.webp" alt="" className="bob w-60" /></span>
       <h1 className="rise mt-5 text-center text-[38px] leading-none font-black"><span className="block">{justInstalled ? 'Zeus is on your phone' : 'Install Zeus Ajor'}</span></h1>
-      <p className="mt-3 max-w-[24em] text-center text-soft">{justInstalled ? 'Close this page and open Zeus Ajor from your home screen.' : 'You join, sign in and pay in the app. It is free and installs from this page.'}</p>
+      <p className="mt-3 max-w-[24em] text-center text-soft">{justInstalled ? 'Close this page and open Zeus Ajor from your home screen.' : 'You sign in and pay in the app. It is free and installs from this page.'}</p>
       {!justInstalled && (
         <section className="solid solid-white mt-7 w-full max-w-[420px] bg-white p-6 text-lg leading-snug text-forest">
           {where === 'inapp' ? (

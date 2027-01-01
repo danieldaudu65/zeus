@@ -2,28 +2,28 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { API, api, messageOf, useLoad } from '@/lib/api'
+import { API, api, useLoad } from '@/lib/api'
 import { AskWindow, Bar, Button, InviteCard, Loading, Notice } from '@/components/ui'
 import type { Ask, Invite } from '@/components/ui'
 import RecordCard from '@/components/RecordCard'
-import { day, moment, naira } from '@/lib/format'
+import { day, fromLagos, moment, naira, toLagos } from '@/lib/format'
 import type { Today as TodayData } from '@/lib/types'
 
 export default function Today() {
   const { data, error, reload } = useLoad<TodayData>('/admin_payments/today')
   const [ask, setAsk] = useState<Ask | null>(null)
   const [invite, setInvite] = useState<Invite | null>(null)
-  const [busy, setBusy] = useState('')
-  const [problem, setProblem] = useState('')
   if (!data) return <Loading error={error} retry={reload} />
 
-  async function confirm(id: string) {
-    setBusy(id)
-    setProblem('')
-    try { await api(`/admin_payments/${id}/confirm`, 'POST', {}) } catch (e) { setProblem(messageOf(e)) }
-    await reload()
-    setBusy('')
-  }
+  const confirm = (p: TodayData['waiting'][number]) => setAsk({
+    title: `Confirm ${naira(p.amountKobo)} from ${p.name}?`, button: 'Confirm',
+    text: `${p.warning ? `Check this first. ${p.warning}\n\n` : ''}Only confirm money you can see in the bank.`,
+    fields: [
+      { name: 'time', label: 'When did the bank receive it?', type: 'datetime-local', value: toLagos(p.at), hint: 'The member typed this time. Correct it if the bank shows another one, because it decides who paid on time.' },
+      { name: 'reference', label: 'Transfer reference', value: p.reference, optional: true, maxLength: 80, hint: 'Adding it stops the same transfer from counting twice.' },
+    ],
+    run: async (v) => { await api(`/admin_payments/${p.id}/confirm`, 'POST', { transferredAt: fromLagos(v.time), reference: v.reference }); await reload() },
+  })
 
   return (
     <div className="flex flex-col gap-10">
@@ -59,18 +59,18 @@ export default function Today() {
       <section>
         <h2 className="text-3xl">{data.waiting.length ? `${data.waiting.length} ${data.waiting.length === 1 ? 'receipt' : 'receipts'} to confirm` : 'All receipts are checked'}</h2>
         {data.waiting.length > 0 && <p className="mt-1 mb-4">Find each one in the bank before you confirm. A receipt image is not proof.</p>}
-        <Notice>{problem}</Notice>
         <div className="mt-3 grid gap-4 md:grid-cols-2">
           {data.waiting.map((p) => (
             <article key={p.id} className="flex flex-col gap-3 rounded-3xl bg-mist p-5">
               <div className="flex justify-between gap-3">
-                <div><h2 className="text-lg">{p.name}</h2><p className="text-[15px]">{p.group}<br />Sent {moment(p.at)}{p.reference && <><br />Ref: {p.reference}</>}</p></div>
+                <div><h2 className="text-lg">{p.name}</h2><p className="text-[15px]">{p.group}<br />Says it was sent {moment(p.at)}<br />Receipt uploaded {moment(p.sentAt)}{p.reference && <><br />Ref: {p.reference}</>}</p></div>
                 <p className="text-2xl font-extrabold tracking-tight">{naira(p.amountKobo)}</p>
               </div>
+              <Notice>{p.warning}</Notice>
               {p.receipt && <a href={`${API}/member/receipts/${p.receipt}`} target="_blank" rel="noreferrer" className="self-start py-1 font-bold underline underline-offset-4">Open receipt</a>}
               <div className="grid grid-cols-2 gap-2.5">
-                <Button look="dark" disabled={!!busy} onClick={() => confirm(p.id)}>{busy === p.id ? 'Saving…' : 'Confirm'}</Button>
-                <Button look="line" disabled={!!busy} onClick={() => setAsk({
+                <Button look="dark" onClick={() => confirm(p)}>Confirm</Button>
+                <Button look="line" onClick={() => setAsk({
                   title: `Reject ${naira(p.amountKobo)} from ${p.name}?`, button: 'Reject',
                   fields: [{ name: 'reason', label: 'Reason', value: 'The money has not reached the bank.', hint: 'The member will see this.' }],
                   run: async (v) => { await api(`/admin_payments/${p.id}/reject`, 'POST', v); await reload() },
@@ -85,11 +85,11 @@ export default function Today() {
         {!data.groups.length && <p>No ajor is running. <Link href="/admin/groups" className="font-bold underline underline-offset-4">Create or start one</Link></p>}
         <div className="grid gap-4 md:grid-cols-2">
           {data.groups.map((g) => (
-            <Link key={g.id} href={`/admin/groups/${g.id}`} className="flex flex-col gap-3 rounded-3xl border-2 border-[#b5dcc2] p-5">
+            <Link key={g.id} href={`/admin/groups/view/?id=${g.id}`} className="flex flex-col gap-3 rounded-3xl border-2 border-[#b5dcc2] p-5">
               <div><h3 className="text-lg">{g.name}</h3><p>{g.cashOut.done ? `Slot ${g.cashOut.number} is paid. Start the next round.` : `${g.cashOut.name}, slot ${g.cashOut.number}, on ${day(g.cashOut.date)}`}</p></div>
               <Bar part={g.collectedKobo} whole={g.potKobo} track="bg-mist" className="bg-[#1fa64a]" />
               <p className="text-[15px]">{naira(g.collectedKobo)} of {naira(g.potKobo)} is in.</p>
-              {g.behind.length > 0 && <p className="text-[15px]"><strong>Still to pay:</strong> {g.behind.map((b) => `${b.name} ${naira(b.owedKobo)}`).join(', ')}</p>}
+              {g.behind.length > 0 && <p className="text-[15px]"><strong>Still to pay:</strong> {g.behind.map((b) => `${b.name} ${naira(b.owedKobo)}${b.noApp ? ' (no app)' : ''}`).join(', ')}</p>}
             </Link>
           ))}
         </div>

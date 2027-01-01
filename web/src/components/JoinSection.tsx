@@ -16,7 +16,7 @@ const same = (a: Terms, b: Terms) => a.frequency === b.frequency && a.contributi
 const pile = (kobo: number) => (kobo >= 20000000 ? 'coins3' : kobo >= 10000000 ? 'coins2' : 'coins1')
 
 /* eslint-disable @next/next/no-img-element */
-// The form for one package. On a phone's browser it asks for the app instead.
+// The form for one package. Anyone can ask for a slot. The app is only needed after an admin approves.
 function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; reload: () => Promise<void> }) {
   const { need } = useInstall()
   const [slot, setSlot] = useState(0)
@@ -39,8 +39,8 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
       <img src="/3d/tile.webp" alt="" className="pop w-60" />
       <h3 className="text-[32px] leading-tight font-black">Request sent, {sent}</h3>
       <p>You asked for slot {slot} of {group?.name}. An admin will message you on WhatsApp with your sign-in code.</p>
-      <p>When you have the code, open the sign-in page and choose “First time here”.</p>
-      <Link href="/sign-in" className="key key-white flex items-center px-6">Go to sign in</Link>
+      <p>{need ? 'While you wait, put Zeus on your phone. When you have the code, open the app and choose “First time here”.' : 'When you have the code, open the sign-in page and choose “First time here”.'}</p>
+      <Link href="/sign-in" className="key key-white flex items-center px-6">{need ? 'Get the app' : 'Go to sign in'}</Link>
     </div>
   )
   return (
@@ -49,13 +49,7 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
       {group ? (
         <>
           <JoinPanel group={group} slot={slot} pick={setSlot} />
-          {group.joinSlots.length > 0 && need && (
-            <>
-              <Link href="/join" className="key flex w-full items-center justify-center">Get the app to join</Link>
-              <p className="text-[15px] text-soft">Look around as much as you like. You join and pay in the Zeus app.</p>
-            </>
-          )}
-          {group.joinSlots.length > 0 && !need && (
+          {group.joinSlots.length > 0 && (
             <>
               <Field name="name" label="Your name" autoComplete="name" maxLength={60} />
               <Field name="phone" label="WhatsApp number" type="tel" inputMode="tel" autoComplete="tel" />
@@ -71,7 +65,7 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
   )
 }
 
-// Every package, with its open slots. Shown on the website and on /join inside the app.
+// Every package, with its open slots. Shown on the website and on /join.
 export default function JoinSection() {
   const { data, reload } = useLoad<{ groups: OpenGroup[] }>('/public/packages')
   const [tab, setTab] = useState<Frequency | null>(null)

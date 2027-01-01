@@ -25,11 +25,12 @@ export default function Members() {
           fields: [
             { name: 'name', label: 'Name', hint: 'Other members in the same ajor will see this.', maxLength: 60 },
             { name: 'phone', label: 'WhatsApp number', type: 'tel', inputMode: 'tel' },
+            { name: 'app', label: 'Will they use the app?', options: [{ value: 'yes', label: 'Yes, make a sign-in code' }, { value: 'no', label: 'No, we will add their payments' }], hint: 'You can make a code for them later.' },
             ...(isSuper ? [{ name: 'role', label: 'Role', options: [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }] }] : []),
           ],
           run: async (v) => {
-            const made = await api<{ member: Member; code: string }>('/admin_members', 'POST', v)
-            setInvite({ name: made.member.name, code: made.code })
+            const made = await api<{ member: Member; code: string | null }>('/admin_members', 'POST', v)
+            if (made.code) setInvite({ name: made.member.name, code: made.code })
             await reload()
           },
         })}>Add member</Button>
@@ -38,7 +39,7 @@ export default function Members() {
       <ul>
         {data.members.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-5 border-b border-[#b5dcc2] py-3">
-            <span className="min-w-[200px] flex-1"><strong className="font-extrabold">{m.name}</strong>{m.role !== 'member' && ', admin'}<span className="block text-[15px]">+{m.phone}{!m.joined && ', has not signed in yet'}</span></span>
+            <span className="min-w-[200px] flex-1"><strong className="font-extrabold">{m.name}</strong>{m.role !== 'member' && ', admin'}<span className="block text-[15px]">+{m.phone}{m.noApp ? ', no app: add their payments for them' : !m.joined ? ', has not signed in yet' : m.alerts ? ', gets notifications' : ', notifications off'}</span></span>
             <span className="text-[15px]">{m.verified ? 'Verified' : 'Not verified'}</span>
             {(m.role === 'member' || isSuper) && (
               <>
@@ -48,9 +49,14 @@ export default function Members() {
                   run: async () => { await api(`/admin_members/${m.id}/verify`, 'POST', { verified: !m.verified }); await reload() },
                 })}>{m.verified ? 'Undo' : 'Verify'}</button>
                 <button className={link} onClick={() => setAsk({
-                  title: `New code for ${m.name}?`, button: 'Make code', text: 'Use this for a forgotten PIN. Send it only to the number on this account.',
+                  title: `New code for ${m.name}?`, button: 'Make code', text: 'Use this for a forgotten PIN, or for someone who now wants the app. Send it only to the number on this account.',
                   run: async () => setInvite({ name: m.name, code: (await api<{ code: string }>(`/admin_members/${m.id}/code`, 'POST')).code }),
                 })}>New code</button>
+                {m.role !== 'super_admin' && m.id !== user?.id && <button className={link} onClick={() => setAsk({
+                  title: `Remove ${m.name}?`, button: 'Remove member',
+                  text: 'They are signed out and can no longer use Zeus. Their past payments stay on record. You can add the same number again later.',
+                  run: async () => { await api(`/admin_members/${m.id}/remove`, 'POST'); await reload() },
+                })}>Remove</button>}
               </>
             )}
           </li>

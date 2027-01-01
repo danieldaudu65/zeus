@@ -7,7 +7,7 @@ import { Button, CopyButton, Field, Notice } from '@/components/ui'
 import { fromLagos, lagosNow, moment, naira } from '@/lib/format'
 import type { HistoryItem, Home, MemberGroup } from '@/lib/types'
 
-const kinds: Record<string, string> = { payout: 'Cash-out', fee: 'Late fee', fee_waived: 'Late fee removed', deduction: 'Taken from cash-out' }
+const kinds: Record<string, string> = { payout: 'Cash-out', fee: 'Late fee', fee_waived: 'Late fee removed', deduction: 'Taken from cash-out', payout_undone: 'Cash-out removed', deduction_undone: 'Put back after a mistake' }
 const states: Record<string, [string, string]> = {
   submitted: ['Waiting', 'text-white'], confirmed: ['Confirmed', 'text-lite'], rejected: ['Not confirmed', 'text-[#ffb3a8]'], reversed: ['Reversed', 'text-[#ffb3a8]'],
 }

@@ -2,7 +2,10 @@
 
 import Link from 'next/link'
 import { useRef } from 'react'
+import AppSection from '@/components/AppSection'
 import JoinSection from '@/components/JoinSection'
+import PlanSection from '@/components/PlanSection'
+import Questions from '@/components/Questions'
 import RecordBand from '@/components/RecordBand'
 import Reveal from '@/components/Reveal'
 import Stage from '@/components/Stage'
@@ -27,6 +30,22 @@ const rules = [
   ['New members start from slot 7.', 'Finish an ajor without issues to qualify for earlier slots.'],
 ]
 
+const care = [
+  ['Every payment is checked', 'An admin finds your transfer in the bank before it counts. A receipt picture alone is not enough.'],
+  ['Nothing is quietly changed', 'Each payment stays in your history. If something is corrected, you see the correction and the reason.'],
+  ['The app is your choice', 'Prefer WhatsApp? An admin can add your payments and send your updates there.'],
+]
+const questions = [
+  ['Do I keep paying after I collect?', 'Yes. Everyone pays until every slot has collected. That is how the next person gets their full payout.'],
+  ['Can I choose my slot?', 'Yes, from the slots that are open to you. New members start from slot 7. Slots are first come, first served and are not held.'],
+  ['What happens if I pay late?', 'There is a ₦1,000 fee. Repeated delays can move your number down, and anything you owe is taken out of your cash-out.'],
+  ['Where do I send my money?', 'Only to the account shown in the app. Check the receiver’s name before you send, and ask an admin if anything looks different.'],
+  ['What do I need before my cash-out?', 'Your ID details, a guarantor and a short call with an admin. Do it early so your payout is not delayed.'],
+  ['Can I leave before the end?', 'Yes, if you find someone to take over your slot. There is no refund after your first payment.'],
+  ['Can two people share a slot?', 'On many packages, yes. You split the payments and the payout. Ask an admin before you join.'],
+  ['Is this an investment?', 'No. An ajor pays no interest or profit. It helps you save with other people and collect a large amount at once.'],
+]
+
 /* eslint-disable @next/next/no-img-element */
 export default function Site() {
   const { user } = useSession()
@@ -42,6 +61,7 @@ export default function Site() {
             <a href="#about" className="py-2.5">About</a>
             <a href="#steps" className="hidden py-2.5 sm:block">Steps</a>
             <a href="#rules" className="hidden py-2.5 sm:block">Rules</a>
+            <a href="#questions" className="hidden py-2.5 md:block">Questions</a>
             <a href="#contact" className="py-2.5 max-[379px]:hidden">Contact</a>
             <Link href={user ? (user.role === 'member' ? '/app' : '/admin') : '/sign-in'} className="py-2.5 underline underline-offset-4">{user ? 'My ajor' : 'Sign in'}</Link>
           </nav>
@@ -77,6 +97,8 @@ export default function Site() {
       </section>
 
       <main>
+        <PlanSection />
+        <AppSection />
         <JoinSection />
 
         <section className="bg-forest pt-16 text-white">
@@ -86,10 +108,23 @@ export default function Site() {
           </div>
         </section>
 
-        <section id="rules" className="py-16 sm:py-20">
+        <section className="py-16 sm:py-20">
+          <div className={wrap}>
+            <h2 className={big}>Your money, on record</h2>
+            <Reveal className="mt-9 grid gap-9 md:grid-cols-3 md:gap-12">{care.map(([title, text]) => <div key={title} className="border-t-[6px] border-go pt-5"><h3 className="mb-1.5 text-[25px] leading-tight">{title}</h3>{text}</div>)}</Reveal>
+          </div>
+        </section>
+
+        <section id="rules" className="bg-mist py-16 sm:py-20">
           <div className={`${wrap} grid gap-8 md:grid-cols-[1fr_1.7fr] md:gap-16`}>
             <h2 className={big}>Know the rules before you join</h2>
             <Reveal className="flex flex-col gap-5">{rules.map(([title, text]) => <p key={title}><strong className="text-[21px] font-extrabold">{title}</strong> {text}</p>)}</Reveal>
+          </div>
+        </section>
+        <section id="questions" className="py-16 sm:py-20">
+          <div className={`${wrap} grid gap-8 md:grid-cols-[1fr_1.7fr] md:gap-16`}>
+            <h2 className={big}>Questions people ask</h2>
+            <Questions items={questions} />
           </div>
         </section>
         <section id="contact" className="bg-go py-14 text-deep">
@@ -99,7 +134,13 @@ export default function Site() {
           </div>
         </section>
       </main>
-      <footer className="bg-brand py-11 text-deep"><div className={`${wrap} text-[28px] font-black tracking-tight`}>Plan ahead. Choose wisely. Be ready.</div></footer>
+      <footer className="bg-deep pt-14 pb-[calc(56px+env(safe-area-inset-bottom))] text-white">
+        <div className={`${wrap} grid gap-10 md:grid-cols-[1.7fr_1fr_1fr]`}>
+          <div className="flex flex-col items-start gap-5"><Logo size={44} /><p className="text-[30px] leading-tight font-black tracking-tight">Plan ahead. Choose wisely. Be ready.</p></div>
+          <nav aria-label="Pages" className="flex flex-col items-start font-bold"><a href="#plan" className="py-2">Try a slot</a><a href="#app" className="py-2">The app</a><a href="#rules" className="py-2">Rules</a><a href="#questions" className="py-2">Questions</a></nav>
+          <nav aria-label="Get started" className="flex flex-col items-start font-bold"><a href="#join" className="py-2">Join an ajor</a><Link href="/sign-in" className="py-2">Sign in</Link><a href={`https://wa.me/${whatsapp}`} className="py-2">WhatsApp an admin</a></nav>
+        </div>
+      </footer>
     </div>
   )
 }

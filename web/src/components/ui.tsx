@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, FormEvent, ReactNode } from 'react'
 import { messageOf } from '@/lib/api'
+import Picker from './Picker'
+import type { Option } from './Picker'
 
 export function Logo({ size = 34, text = true }: { size?: number; text?: boolean }) {
   return (
@@ -33,18 +35,29 @@ export const Loading = ({ error, retry }: { error: string; retry: () => void }) 
 
 export type FieldInfo = {
   name: string; label: string; type?: string; value?: string; hint?: string; optional?: boolean
-  options?: { value: string; label: string }[]; inputMode?: 'numeric' | 'decimal' | 'tel'; maxLength?: number; autoComplete?: string
+  options?: Option[]; inputMode?: 'numeric' | 'decimal' | 'tel'; maxLength?: number; autoComplete?: string
 }
 export function Field({ name, label, type = 'text', value, hint, optional, options, ...rest }: FieldInfo) {
   const look = 'mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] bg-white px-4 text-[17px] text-forest'
+  if (options) return <Choice name={name} label={label} value={value} hint={hint} options={options} />
   return (
     <label className="block text-base font-bold">
       {label}{optional && <span className="font-medium"> (optional)</span>}
-      {options
-        ? <select name={name} defaultValue={value} required={!optional} className={look}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-        : <input name={name} type={type} defaultValue={value} required={!optional} className={look} {...rest} />}
+      <input name={name} type={type} defaultValue={value} required={!optional} className={look} {...rest} />
       {hint && <span className="mt-1 block text-[15px] font-medium">{hint}</span>}
     </label>
+  )
+}
+
+function Choice({ name, label, value, hint, options }: { name: string; label: string; value?: string; hint?: string; options: Option[] }) {
+  const [chosen, setChosen] = useState(value)
+  const now = options.find((o) => o.value === chosen) ?? options[0]
+  return (
+    <div>
+      <input type="hidden" name={name} value={now?.value ?? ''} />
+      <Picker inline label={label} options={options} value={now?.value ?? ''} onChange={setChosen} />
+      {hint && <p className="mt-1 text-[15px]">{hint}</p>}
+    </div>
   )
 }
 
@@ -61,6 +74,8 @@ export function AskWindow({ ask, close }: { ask: Ask; close: () => void }) {
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const values = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
+    const missing = ask.fields?.find((f) => f.options && !f.optional && !values[f.name])
+    if (missing) return setError(`${missing.label}: choose one first.`)
     setBusy(true)
     setError('')
     try { await ask.run(values); close() } catch (err) { setError(messageOf(err)); setBusy(false) }

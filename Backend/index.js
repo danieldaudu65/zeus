@@ -21,6 +21,8 @@ const cookieParser = require('cookie-parser');
 const { allowedOrigins } = require('./confiq/origins');
 const { auth, adminOnly } = require('./middlewave/auth');
 const connect = require('./utils/connect');
+const rateLimit = require('./middlewave/rateLimit');
+const { remind } = require('./utils/reminders');
 
 const app = express();
 // How many servers stand between the visitor and this one. Behind Next on Vercel and then Render, use 2.
@@ -48,6 +50,12 @@ app.use(cookieParser());
 // ===============================
 app.get('/health', (req, res) => res.json({ success: true, database: mongoose.connection.readyState === 1 }));
 app.use('/public', require('./route_public/packages'));
+// Called by a timer on the hosting. It needs no password: it only sends reminders that are due, and each one once.
+app.get('/reminders', rateLimit({ max: 30, windowMinutes: 15 }), async (req, res) => {
+    await remind();
+    res.json({ success: true });
+});
+app.use('/push', require('./route_push/push'));
 app.use('/auth', require('./route_auth/auth'));
 app.use('/member', require('./route_member/member'));
 app.use('/admin_members', auth, adminOnly, require('./route_admin/members'));
@@ -78,6 +86,8 @@ connect()
     .then(async () => {
         // The unique indexes stop double payments, so wait for them before serving
         await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+        // Replaced on 1 January 2027 by the same rule with "take", so an undone cash-out can be recorded again
+        await mongoose.models.Ledger.collection.dropIndex('slot_1_round_1_type_1').catch((err) => { if (err.code !== 27) throw err; });
         app.listen(port, () => console.log(`Zeus server is running on http://localhost:${port}`));
     })
     .catch((err) => {

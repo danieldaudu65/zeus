@@ -9,6 +9,7 @@ const slotSchema = new mongoose.Schema({
     originalDate: { type: String, required: true },
     date: { type: String, required: true },
     cashedOutAt: { type: Date },
+    reminded: { type: String }, // the last reminder sent: round, date and stage
     pastHolders: [{ _id: false, user: { type: ObjectId, ref: 'User' }, fromRound: Number, toRound: Number, paidKobo: Number, leftAt: Date }],
 }, { timestamps: true });
 

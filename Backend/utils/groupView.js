@@ -9,7 +9,7 @@ const ajor = require('./ajor');
 async function loadGroup(id, session = null) {
     const group = await Group.findById(id).session(session);
     if (!group) throw new Problem('Ajor not found.', 404);
-    const slots = await Slot.find({ group: id }).sort('number').populate('user', 'name role verifiedAt').session(session);
+    const slots = await Slot.find({ group: id }).sort('number').populate('user', 'name role verifiedAt noApp phone').session(session);
     const entries = await Ledger.find({ group: id }).session(session).lean();
     const bySlot = new Map(slots.map((s) => [String(s._id), []]));
     for (const e of entries) bySlot.get(String(e.slot))?.push(e);
@@ -31,6 +31,7 @@ const groupInfo = ({ group, collectedKobo }) => ({
     id: group._id, name: group.name, frequency: group.frequency, status: group.status,
     contributionKobo: group.contributionKobo, paymentsPerRound: group.paymentsPerRound, slotsCount: group.slotsCount,
     payoutKobo: group.payoutKobo, startDate: group.startDate, currentRound: group.currentRound,
+    announcedAt: group.announcedAt || null,
     roundDueKobo: ajor.roundDue(group), potKobo: ajor.potPerRound(group), marginKobo: ajor.marginPerRound(group), collectedKobo,
 });
 
@@ -40,11 +41,15 @@ async function leaderboard({ group, rows }) {
     const payments = await Payment.find({ group: group._id, status: 'confirmed' }).lean();
     const dates = rows.map((r) => r.slot.date);
     const people = new Map();
-    for (const { slot } of rows) {
+    for (const { slot, entries } of rows) {
         if (!slot.user) continue;
         const own = payments.flatMap((p) => p.split
             .filter((s) => String(s.slot) === String(slot._id) && String(p.user) === String(slot.user._id))
             .map((s) => ({ amountKobo: s.amountKobo, transferredAt: p.transferredAt })));
+        const undone = new Set(entries.filter((e) => e.undoes).map((e) => String(e.undoes)));
+        for (const e of entries) {
+            if (e.type === 'deduction' && !undone.has(String(e._id)) && String(e.user) === String(slot.user._id)) own.push({ amountKobo: e.amountKobo, transferredAt: e.createdAt, deducted: true });
+        }
         const result = ajor.score(ajor.roundResults(group, own, dates, slot.fromRound), group.slotsCount);
         const id = String(slot.user._id);
         const person = people.get(id) || { id, name: slot.user.name, canWin: slot.user.role === 'member', scores: [] };

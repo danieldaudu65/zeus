@@ -10,6 +10,7 @@ const { upload, saveReceipt } = require('../utils/receiptUpload');
 const { loadGroup, groupInfo, leaderboard } = require('../utils/groupView');
 const { checkSplit } = require('../utils/money');
 const { openGroups, askToJoin } = require('../utils/joining');
+const { sameReceipt } = require('../utils/duplicates');
 const JoinRequest = require('../models/joinRequest');
 const { Problem, toKobo, cleanId } = require('../utils/helpers');
 
@@ -25,7 +26,7 @@ async function memberView(groupId, user) {
     return {
         ...groupInfo(view),
         payee: payee && { number: payee.number, name: payee.name, date: payee.date },
-        mySlots: mine.map((r) => ({ id: r.slot._id, number: r.number, date: r.date, cashedOut: !!r.slot.cashedOutAt, sentKobo: r.entries.filter((e) => e.type === 'payout').reduce((s, e) => s - e.amountKobo, 0), ...r.standing })),
+        mySlots: mine.map((r) => ({ id: r.slot._id, number: r.number, date: r.date, cashedOut: !!r.slot.cashedOutAt, sentKobo: r.entries.filter((e) => e.type === 'payout' || e.type === 'payout_undone').reduce((s, e) => s - e.amountKobo, 0), ...r.standing })),
         // Others' debts stay private: only paid, part paid or not yet
         slots: view.rows.map((r) => ({ number: r.number, name: r.name, date: r.date, cashedOut: !!r.slot.cashedOutAt, status: r.standing.status, mine: mine.includes(r) })),
         rank: { top: board.slice(0, 3).map(({ name, points, place }) => ({ name, points, place })), me: me && { points: me.points, streak: me.streak, place: me.place } },
@@ -47,7 +48,7 @@ router.get('/home', async (req, res) => {
 
 router.get('/history', async (req, res) => {
     const payments = await Payment.find({ user: req.user._id }).sort('-createdAt').limit(100).populate('group', 'name').lean();
-    const other = await Ledger.find({ user: req.user._id, type: { $in: ['payout', 'fee', 'fee_waived', 'deduction'] } }).sort('-createdAt').limit(100).populate('group', 'name').lean();
+    const other = await Ledger.find({ user: req.user._id, type: { $in: ['payout', 'fee', 'fee_waived', 'deduction', 'payout_undone', 'deduction_undone'] } }).sort('-createdAt').limit(100).populate('group', 'name').lean();
     res.json({
         success: true,
         items: [
@@ -71,6 +72,9 @@ router.post('/payments', rateLimit({ max: 100, windowMinutes: 15 }), upload, asy
     const reference = String(req.body.reference || '').trim().slice(0, 80) || undefined;
     const receipt = await saveReceipt(req.file, req.user._id);
     try {
+        if ((await sameReceipt(receipt)).some((p) => String(p.group) === String(view.group._id))) {
+            throw new Problem('This receipt has already been sent. Check your history.', 409);
+        }
         await Payment.create({ group: view.group._id, user: req.user._id, amountKobo, split, transferredAt, reference, receipt: receipt._id });
     } catch (err) {
         await Receipt.deleteOne({ _id: receipt._id });

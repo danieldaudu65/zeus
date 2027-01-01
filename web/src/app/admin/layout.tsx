@@ -11,7 +11,7 @@ const links = [['/admin', 'Today'], ['/admin/groups', 'Ajors'], ['/admin/members
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const { signOut } = useSession()
-  const path = usePathname()
+  const path = usePathname().replace(/(.)\/$/, '$1')
   return (
     <Private admin>
       <div className="min-h-dvh bg-white">

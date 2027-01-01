@@ -36,31 +36,38 @@ function cashOutDate(g, slotNumber) {
 /*
  * Where one slot stands. `entries` are that slot's ledger entries.
  * Positive amounts are money in the slot's favour, negative amounts are owed.
- * A payment clears old debt first, then this round, then becomes credit.
+ * A payment clears old debt first, then this round, then late fees, then becomes credit.
+ * Fees are last and kept apart, so a fee never makes a paid round look unpaid.
  */
 function slotStanding(g, entries) {
     const due = roundDue(g);
-    const balance = entries.reduce((sum, e) => (e.type === 'payout' ? sum : sum + e.amountKobo), 0);
+    const balance = entries.reduce((sum, e) => (e.type === 'payout' || e.type === 'payout_undone' ? sum : sum + e.amountKobo), 0);
     if (g.currentRound < 1) {
-        return { balance, paidThisRound: 0, leftThisRound: 0, oldDebt: 0, credit: Math.max(0, balance), status: 'not_started' };
+        return { balance, paidThisRound: 0, leftThisRound: 0, oldDebt: 0, feeOwed: 0, credit: Math.max(0, balance), status: 'not_started' };
     }
-    const owed = Math.max(0, -balance);
-    const leftThisRound = Math.min(owed, due);
+    const fees = -entries.reduce((sum, e) => (e.type === 'fee' || e.type === 'fee_waived' ? sum + e.amountKobo : sum), 0);
+    const rounds = balance + fees; // the balance without any fees
+    const roundsOwed = Math.max(0, -rounds);
+    const feeOwed = Math.max(0, fees - Math.max(0, rounds));
+    const leftThisRound = Math.min(roundsOwed, due);
     const paidThisRound = due - leftThisRound;
     return {
         balance,
-        owed,
+        owed: roundsOwed + feeOwed,
         leftThisRound,
         paidThisRound,
-        oldDebt: owed - leftThisRound,
+        oldDebt: roundsOwed - leftThisRound,
+        feeOwed,
         credit: Math.max(0, balance),
-        status: owed === 0 ? 'paid' : paidThisRound > 0 ? 'part' : 'none',
+        status: roundsOwed === 0 ? 'paid' : paidThisRound > 0 ? 'part' : 'none',
     };
 }
 
 /*
  * How punctual a slot has been, from confirmed payments only.
- * payments: [{ amountKobo, transferredAt }]; dueDates[i] is the date of round i+1.
+ * payments: [{ amountKobo, transferredAt, deducted }]. "deducted" is a debt taken out of a
+ * cash-out: it settles the round, so later rounds count again, but it is never "on time".
+ * dueDates[i] is the date of round i+1.
  * Only rounds that are finished (paid, or past the deadline) are returned.
  */
 function roundResults(g, payments, dueDates, fromRound = 1, now = new Date()) {
@@ -72,11 +79,12 @@ function roundResults(g, payments, dueDates, fromRound = 1, now = new Date()) {
         const limit = deadline(dueDates[round - 1]);
         let sum = 0;
         let paidAt = null;
+        let settled = false;
         for (const p of sorted) {
             sum += p.amountKobo;
-            if (sum >= need) { paidAt = new Date(p.transferredAt); break; }
+            if (sum >= need) { settled = true; if (!p.deducted) paidAt = new Date(p.transferredAt); break; }
         }
-        if (!paidAt && now <= limit) continue;
+        if (!settled && now <= limit) continue;
         const lead = paidAt ? limit - paidAt : null;
         results.push({
             round,
@@ -110,6 +118,17 @@ function score(results, slotsCount) {
     if (perfect) points += 30;
     const daysEarly = results.length ? results.reduce((s, r) => s + r.daysEarly, 0) / results.length : 0;
     return { points, streak, best, perfect, daysEarly };
+}
+
+// Reminders only go out from 8 AM to 9 PM in Lagos
+const lagosHour = (now) => new Date(now.getTime() + HOUR).getUTCHours();
+const reminderHours = (now) => lagosHour(now) >= 8 && lagosHour(now) < 21;
+function reminderStage(date, now = new Date()) {
+    if (!reminderHours(now)) return null;
+    const today = lagosToday(now);
+    if (today === addDays(date, -1)) return 'before';
+    if (today === date) return now < deadline(date) ? 'today' : 'late';
+    return today === addDays(date, 1) ? 'late' : null;
 }
 
 const KEYS = ['', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣'];
@@ -154,5 +173,5 @@ function rosterText(g, rows, today = lagosToday()) {
 
 module.exports = {
     roundDue, potPerRound, marginPerRound, deadline, lagosToday, addDays, cashOutDate,
-    slotStanding, roundResults, score, firstSlotFor, rosterMark, rosterText,
+    slotStanding, roundResults, score, reminderHours, reminderStage, firstSlotFor, rosterMark, rosterText, niceDate,
 };

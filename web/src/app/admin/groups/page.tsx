@@ -34,18 +34,19 @@ export default function Groups() {
             { name: 'slotsCount', label: 'Number of slots', inputMode: 'numeric', value: '10' },
             { name: 'payout', label: 'Payout (₦)', inputMode: 'decimal', value: '50000' },
             { name: 'startDate', label: 'Start date', type: 'date', value: lagosNow().slice(0, 10) },
+            { name: 'tell', label: 'Tell everyone now?', options: [{ value: 'yes', label: 'Yes, notify everyone' }, { value: 'no', label: 'No, I will do it later' }], hint: 'Check the amounts first. A notification can’t be taken back.' },
           ],
           run: async (v) => {
             const clean = (x: string) => x.replace(/[₦,\s]/g, '')
             const made = await api<{ id: string }>('/admin_groups', 'POST', { ...v, contribution: clean(v.contribution), payout: clean(v.payout) })
-            router.push(`/admin/groups/${made.id}`)
+            router.push(`/admin/groups/view/?id=${made.id}`)
           },
         })}>New ajor</Button>
       </div>
       {!data.groups.length && <p>No ajor yet. Create the first one, then add members to its slots.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {data.groups.map((g) => (
-          <Link key={g.id} href={`/admin/groups/${g.id}`} className="rounded-3xl bg-mist p-5">
+          <Link key={g.id} href={`/admin/groups/view/?id=${g.id}`} className="rounded-3xl bg-mist p-5">
             <h2 className="text-xl">{g.name}</h2>
             <p>{naira(g.contributionKobo)} {g.frequency}, {naira(g.payoutKobo)} {every(g)}</p>
             <p className="mt-2 font-bold">{state(g)}</p>

@@ -5,11 +5,12 @@ import { Bar, Button } from '@/components/ui'
 import { day, daysUntil, every, naira, place } from '@/lib/format'
 import type { MemberGroup } from '@/lib/types'
 
-const sum = (g: MemberGroup, key: 'paidThisRound' | 'leftThisRound' | 'oldDebt' | 'credit') => g.mySlots.reduce((s, x) => s + x[key], 0)
+const sum = (g: MemberGroup, key: 'paidThisRound' | 'leftThisRound' | 'oldDebt' | 'feeOwed' | 'credit') => g.mySlots.reduce((s, x) => s + x[key], 0)
 
 export default function HomeTab({ g, pay }: { g: MemberGroup; pay: () => void }) {
-  const owed = sum(g, 'leftThisRound') + sum(g, 'oldDebt')
+  const owed = sum(g, 'leftThisRound') + sum(g, 'oldDebt') + sum(g, 'feeOwed')
   const debt = sum(g, 'oldDebt')
+  const fee = sum(g, 'feeOwed')
   const credit = sum(g, 'credit')
   const due = g.roundDueKobo * g.mySlots.length
   const next = g.mySlots.find((s) => !s.cashedOut)
@@ -27,7 +28,8 @@ export default function HomeTab({ g, pay }: { g: MemberGroup; pay: () => void })
             <Bar part={sum(g, 'paidThisRound')} whole={due} />
             <p className={soft}>
               {naira(sum(g, 'paidThisRound'))} of {naira(due)} paid this round.
-              {debt > 0 && ` ${naira(debt)} is from earlier rounds or fees.`}
+              {debt > 0 && ` ${naira(debt)} is from earlier rounds.`}
+              {fee > 0 && ` ${naira(fee)} is a late fee.`}
               {credit > 0 && ` ${naira(credit)} is saved for the next round.`}
             </p>
           </>
