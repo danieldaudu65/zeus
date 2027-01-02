@@ -105,15 +105,15 @@ export function CopyButton({ text, label, look = 'go', className }: { text: stri
   return <Button look={look} className={className} onClick={copy}>{state || label}</Button>
 }
 
-export type Invite = { name: string; code: string; extra?: string }
+export type Invite = { name: string; code: string; extra?: string; phone?: string; slots?: string[] }
 // The message an admin sends to someone who needs to set a PIN
 export function InviteCard({ invite, close }: { invite: Invite; close: () => void }) {
-  const message = `Hi ${invite.name}, your Zeus Ajor account is ready.${invite.extra ? ` ${invite.extra}` : ''}\n\n1. Open ${window.location.origin}/sign-in on your phone and install the app.\n2. Open Zeus Ajor from your home screen and choose "First time here".\n\nYour code: ${invite.code}\n\nIt works once, for 3 days. Don't share it.`
+  const message = `Hi ${invite.name}, your Zeus Ajor account is ready.${invite.extra ? ` ${invite.extra}` : ''}${invite.slots?.length ? ` You have ${invite.slots.join(', and ')}. You will see it when you sign in.` : ''}\n\n1. Open ${window.location.origin}/sign-in on your phone and install the app.\n2. Open Zeus Ajor from your home screen and choose "First time here".\n\nYour code: ${invite.code}\n\nIt works once, for 3 days. Don't share it.`
   return (
     <section className="flex flex-col items-start gap-3 rounded-3xl bg-mist p-6">
       <h2 className="text-xl">Send this to {invite.name} on WhatsApp</h2>
       <p className="whitespace-pre-line">{message}</p>
-      <div className="flex flex-wrap gap-3"><CopyButton text={message} label="Copy message" look="dark" /><Button look="line" onClick={close}>Done</Button></div>
+      <div className="flex flex-wrap gap-3">{invite.phone && <a className="key flex items-center px-5 text-[1.0625rem]" href={`https://wa.me/${invite.phone}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">Open WhatsApp</a>}<CopyButton text={message} label="Copy message" look="dark" /><Button look="line" onClick={close}>Done</Button></div>
     </section>
   )
 }

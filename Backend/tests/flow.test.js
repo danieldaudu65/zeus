@@ -152,6 +152,23 @@ test('a whole ajor', { skip: !uri && 'Set TEST_MONGODB_URI to run this' }, async
     assert.match((await alerts())[0], /was due by 6 PM on 20th Jan/);
     assert.equal((await boss.get('/reminders')).success, true);
 
+    // A whole list at once, for people who already had their slots
+    const old = await boss.post('/admin_groups', { ...plan, name: 'Old list', slotsCount: 4, tell: 'no' });
+    const listUrl = `/admin_groups/${old.id}/people`;
+    const list = [{ slot: 1, name: 'Dayo', phone: '0800 000 0011' }, { slot: 2, name: 'Ada again', phone: '08000000001' }, { slot: 4, name: 'Dayo', phone: '+2348000000011' }];
+    assert.equal((await adaApp.post(listUrl, { people: list })).status, 403);
+    assert.match((await boss.post(listUrl, { people: [...list, { slot: 3, name: 'Efe', phone: '0800' }] })).message, /slot 3, Efe/);
+    assert.equal((await boss.get('/admin_members')).members.some((m) => m.name === 'Dayo'), false, 'one bad line adds nobody');
+    const put = await boss.post(listUrl, { people: list });
+    assert.deepEqual(put.people.map((p) => [p.slotNumber, p.name, p.joined]), [[1, 'Dayo', false], [2, 'Ada', true], [4, 'Dayo', false]]);
+    assert.equal((await boss.post(listUrl, { people: list })).status, 200, 'the same list again changes nothing');
+    assert.match((await boss.post(listUrl, { people: [{ slot: 1, name: 'Efe', phone: '08000000012' }] })).message, /already belongs to Dayo/);
+    const invite = await boss.post(`/admin_members/${put.people[0].id}/code`);
+    assert.deepEqual(invite.slots, ['slot 1 in Old list', 'slot 4 in Old list']);
+    const dayo = client();
+    assert.equal((await dayo.post('/auth/setup', { phone: '08000000011', code: invite.code, pin: '739157' })).status, 200);
+    assert.deepEqual((await dayo.get('/member/home')).groups[0].mySlots.map((s) => s.number), [1, 4], 'their ajor is there when they sign in');
+
     // Removing a member: not while they hold a slot, and they can come back
     assert.equal((await boss.post(`/admin_members/${ada.member.id}/remove`)).status, 409);
     const cy = await boss.post('/admin_members', { name: 'Cy', phone: '08000000003', app: 'yes' });

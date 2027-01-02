@@ -30,7 +30,7 @@ export default function Members() {
           ],
           run: async (v) => {
             const made = await api<{ member: Member; code: string | null }>('/admin_members', 'POST', v)
-            if (made.code) setInvite({ name: made.member.name, code: made.code })
+            if (made.code) setInvite({ name: made.member.name, phone: made.member.phone, code: made.code })
             await reload()
           },
         })}>Add member</Button>
@@ -50,8 +50,8 @@ export default function Members() {
                 })}>{m.verified ? 'Undo' : 'Verify'}</button>
                 <button className={link} onClick={() => setAsk({
                   title: `New code for ${m.name}?`, button: 'Make code', text: 'Use this for a forgotten PIN, or for someone who now wants the app. Send it only to the number on this account.',
-                  run: async () => setInvite({ name: m.name, code: (await api<{ code: string }>(`/admin_members/${m.id}/code`, 'POST')).code }),
-                })}>New code</button>
+                  run: async () => { const made = await api<{ code: string; slots?: string[] }>(`/admin_members/${m.id}/code`, 'POST'); setInvite({ name: m.name, phone: m.phone, ...made }) },
+                })}>{m.joined || m.noApp ? 'New code' : 'Send code'}</button>
                 {m.role !== 'super_admin' && m.id !== user?.id && <button className={link} onClick={() => setAsk({
                   title: `Remove ${m.name}?`, button: 'Remove member',
                   text: 'They are signed out and can no longer use Zeus. Their past payments stay on record. You can add the same number again later.',

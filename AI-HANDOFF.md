@@ -73,7 +73,8 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `Backend/utils/groupPlan.js` | Creating and editing an ajor. After the start only its name can change |
 | `web/src/components/RoleSwitch.tsx` | Lets an admin move between the Admin and Member sides with one account |
 | `Backend/tests/ajor.test.js` | Tests for the ajor rules |
-| `Backend/utils/joining.js` | Asking to join, approving, and who may ask for which slot |
+| `Backend/utils/joining.js` | Asking to join, approving, who may ask for which slot, and adding a whole list of people who already had slots |
+| `web/src/lib/people.ts`, `components/AddPeople.tsx` | Reads a pasted WhatsApp list and sends each person their code |
 | `web/next.config.ts` | Passes every `/api` call on to the Express server |
 | `web/src/app` | One folder per page: website, `sign-in`, `app` for members, `admin` |
 | `web/src/lib/install.ts`, `components/InstallGate.tsx` | Decides who must install, and shows the steps for Android, iPhone and WhatsApp's browser |

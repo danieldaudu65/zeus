@@ -4,7 +4,7 @@ const User = require('../models/user');
 const JoinRequest = require('../models/joinRequest');
 const { loadGroup } = require('./groupView');
 const { withGroup, assignIn, log, notify } = require('./money');
-const { Problem, naira, newSetupCode } = require('./helpers');
+const { Problem, naira, newSetupCode, cleanPhone, needText } = require('./helpers');
 const { firstSlotFor } = require('./ajor');
 const { transact } = require('./push');
 
@@ -78,6 +78,38 @@ async function approveJoin(requestId, admin, slotNumber) {
     });
 }
 
+// Puts a whole list into an ajor that hasn't started, for people who already had their slots.
+// Everyone is added or nobody is. No codes are made here: each person's is made when it is sent.
+async function addPeople(groupId, admin, list) {
+    if (!Array.isArray(list) || !list.length || list.length > 50) throw new Problem('Add at least one person.');
+    const people = list.map((p) => {
+        const slotNumber = Number(p?.slot);
+        if (!Number.isInteger(slotNumber)) throw new Problem('Every line needs a slot number.');
+        const name = needText(p?.name, `Slot ${slotNumber} has no name.`).slice(0, 60);
+        try { return { slotNumber, name, phone: cleanPhone(p?.phone) }; } catch { throw new Problem(`The phone number for slot ${slotNumber}, ${name}, is not right.`); }
+    });
+    const twice = people.find((p, i) => people.findIndex((x) => x.slotNumber === p.slotNumber) !== i);
+    if (twice) throw new Problem(`Slot ${twice.slotNumber} is in the list twice.`);
+    return withGroup(groupId, async (view, session) => {
+        if (view.group.status !== 'filling') throw new Problem('This ajor has already started.', 409);
+        const added = [];
+        for (const { slotNumber, name, phone } of people) {
+            const row = view.rows.find((r) => r.number === slotNumber);
+            if (!row) throw new Problem(`There is no slot ${slotNumber} in this ajor.`);
+            let user = await User.findOne({ phone }).select('+pinHash').session(session);
+            if (row.slot.user && String(row.slot.user._id) !== String(user?._id)) throw new Problem(`Slot ${slotNumber} already belongs to ${row.slot.user.name}.`, 409);
+            if (!user) [user] = await User.create([{ name, phone }], { session });
+            else if (!user.active) { // removed before, so they come back to the same account
+                user = await User.findOneAndUpdate({ _id: user._id }, { $set: { name, role: 'member', noApp: false, active: true, failedLogins: 0 }, $unset: { verifiedAt: 1, verifiedBy: 1, lockedUntil: 1 } }, { returnDocument: 'after', session });
+            }
+            await assignIn(view, session, admin, slotNumber, user);
+            added.push({ id: user._id, slotNumber, name: user.name, phone, joined: !!user.pinHash });
+        }
+        await log(session, admin, 'group.add_people', view.group._id, { slots: people.map((p) => p.slotNumber) });
+        return added;
+    });
+}
+
 async function rejectJoin(requestId, admin) {
     return transact(async (session) => {
         const request = await JoinRequest.findOneAndUpdate(
@@ -102,4 +134,4 @@ async function waitingRequests() {
     }));
 }
 
-module.exports = { openGroups, askToJoin, approveJoin, rejectJoin, waitingRequests };
+module.exports = { openGroups, askToJoin, approveJoin, addPeople, rejectJoin, waitingRequests };

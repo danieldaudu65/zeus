@@ -48,7 +48,10 @@ router.post('/:id/code', async (req, res) => {
     const { code, ...secret } = await newSetupCode();
     await User.updateOne({ _id: user._id }, { ...secret, failedLogins: 0, $unset: { lockedUntil: 1 } });
     await log(req, 'member.new_code', user);
-    res.json({ success: true, code });
+    // Their slots go in the message, so they know which ajor they will see
+    const slots = (await Slot.find({ user: user._id }).sort('number').populate('group', 'name status').lean())
+        .filter((s) => s.group && s.group.status !== 'completed').map((s) => `slot ${s.number} in ${s.group.name}`);
+    res.json({ success: true, code, slots });
 });
 
 router.post('/:id/verify', async (req, res) => {

@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { API, api, ApiError, useLoad } from '@/lib/api'
+import AddPeople from '@/components/AddPeople'
 import { ajorBody, ajorFields } from '@/components/ajorForm'
 import { AskWindow, Bar, Button, CopyButton, Loading } from '@/components/ui'
 import type { Ask } from '@/components/ui'
@@ -110,6 +111,8 @@ export default function Group() {
           {openSlots.length > 0 && <div className="grid w-full grid-cols-2 items-start gap-3 sm:max-w-[420px]"><Button look="dark" className="px-2!" onClick={tell}>Tell everyone</Button><CopyButton text={post} label="Copy post" look="line" className="px-2!" /></div>}
         </section>
       )}
+
+      {g.status === 'filling' && <AddPeople groupId={g.id} slots={g.slotsCount} done={reload} />}
 
       {cashOut && (
         <section className="grid items-center gap-6 rounded-3xl bg-forest p-6 text-white md:grid-cols-[1fr_auto]">

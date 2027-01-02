@@ -6,14 +6,14 @@
 require('dotenv').config({ quiet: true });
 const mongoose = require('mongoose');
 const User = require('../models/user');
-const connect = require('../utils/connect');
+const open = require('./open');
 const { cleanPhone, newSetupCode } = require('../utils/helpers');
 
 async function main() {
     const [name, phoneInput] = process.argv.slice(2);
     if (!name || !phoneInput) throw new Error('Use: npm run create-admin -- "Daniel" 0803xxxxxxx');
     const phone = cleanPhone(phoneInput);
-    await connect();
+    await open();
     const { code, ...secret } = await newSetupCode();
     await User.findOneAndUpdate({ phone }, { $set: { name, role: 'super_admin', active: true, ...secret } }, { upsert: true });
     console.log(`\nSuper admin ready: ${name} (${phone})\nOne-time setup code: ${code}\nIt works for 3 days.\n`);

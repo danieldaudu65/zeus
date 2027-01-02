@@ -5,6 +5,7 @@ const Payment = require('../models/payment');
 const ajor = require('../utils/ajor');
 const money = require('../utils/money');
 const { readPlan, createGroup, editGroup } = require('../utils/groupPlan');
+const { addPeople } = require('../utils/joining');
 const { announce } = require('../utils/announce');
 const { loadGroup, groupInfo, leaderboard } = require('../utils/groupView');
 const { Problem, toKobo, cleanDate, cleanId, needText } = require('../utils/helpers');
@@ -45,6 +46,10 @@ router.get('/:id', async (req, res) => {
 router.put('/:id', async (req, res) => {
     await editGroup(cleanId(req.params.id), req.user, req.body);
     res.json({ success: true });
+});
+
+router.post('/:id/people', async (req, res) => {
+    res.json({ success: true, people: await addPeople(cleanId(req.params.id), req.user, req.body?.people) });
 });
 
 router.post('/:id/announce', async (req, res) => {

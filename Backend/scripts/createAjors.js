@@ -8,6 +8,7 @@ require('dotenv').config({ quiet: true });
 const mongoose = require('mongoose');
 const Group = require('../models/group');
 const User = require('../models/user');
+const open = require('./open');
 const { naira } = require('../utils/helpers');
 const { cashOutDate, niceDate } = require('../utils/ajor');
 const { readPlan, createGroup } = require('../utils/groupPlan');
@@ -24,7 +25,7 @@ const ajors = [
 ];
 
 async function main() {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await open();
     const admin = await User.findOne({ role: 'super_admin', active: true });
     if (!admin) throw new Error('Run create-admin first, with the same database address.');
     console.log(`\nAdmin on this database: ${admin.name}\n`);

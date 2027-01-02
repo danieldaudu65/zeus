@@ -260,6 +260,15 @@ const routes = [
       payments: db.payments.filter((p) => p.group === v.group && ['confirmed', 'reversed'].includes(p.status)).sort((a, c) => c.handledAt - a.handledAt).slice(0, 12).map((p) => ({ id: p.id, name: p.user.name, amountKobo: p.amountKobo, status: p.status, at: p.transferredAt, receipt: p.receipt && p.id })),
     }
   }],
+  ['POST', '/admin_groups/(\\w+)/people', (b, id) => {
+    const g = find(id)
+    for (const p of b.people) { const held = g.slots[p.slot - 1]?.user; if (held && held.phone !== phoneNo(p.phone)) no(`Slot ${p.slot} already belongs to ${held.name}.`, 409) }
+    return { people: b.people.map((p) => {
+      const number = phoneNo(p.phone), u = db.users.find((x) => x.phone === number) ?? user(text(p.name, 'Enter a name.'), '', { phone: number, joined: false, verified: false, alerts: false })
+      give(g, +p.slot, u)
+      return { id: u.id, slotNumber: +p.slot, name: u.name, phone: number, joined: u.joined }
+    }) }
+  }],
   ['POST', '/admin_groups/(\\w+)/announce', (b, id) => ({ phones: announce(find(id)) })],
   ['POST', '/admin_groups/(\\w+)/start', (b, id) => { const g = find(id); if (g.slots.some((s) => !s.user)) no('Fill every slot first.'); openRound(g) }],
   ['POST', '/admin_groups/(\\w+)/next-round', (b, id) => {
@@ -315,7 +324,7 @@ const routes = [
     if (held.length) no(`${u.name} still has ${held.join(', ')}. Give it to someone else, or wait until that ajor ends.`, 409)
     db.users = db.users.filter((x) => x !== u)
   }],
-  ['POST', '/admin_members/(\\w+)/code', () => ({ code: code() })],
+  ['POST', '/admin_members/(\\w+)/code', (b, id) => ({ code: code(), slots: db.groups.filter((g) => g.status !== 'completed').flatMap((g) => g.slots.filter((s) => s.user?.id === id).map((s) => `slot ${s.number} in ${g.name}`)) })],
   ['GET', '/admin_record', () => ({ record: record(), past: db.past })],
   ['PUT', '/admin_record', (b) => { db.past = { paidOutKobo: Math.max(0, Math.round(+b.paidOut * 100) || 0), cashOuts: +b.cashOuts || 0, ajors: +b.ajors || 0 } }],
 ]
