@@ -37,7 +37,7 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
   if (sent) return (
     <div className="flex flex-col items-start gap-4">
       <img src="/3d/tile.webp" alt="" className="pop w-60" />
-      <h3 className="text-[32px] leading-tight font-black">Request sent, {sent}</h3>
+      <h3 className="text-[2rem] leading-tight font-black">Request sent, {sent}</h3>
       <p>You asked for slot {slot} of {group?.name}. An admin will message you on WhatsApp with your sign-in code.</p>
       <p>{need ? 'While you wait, put Zeus on your phone. When you have the code, open the app and choose “First time here”.' : 'When you have the code, open the sign-in page and choose “First time here”.'}</p>
       <Link href="/sign-in" className="key key-white flex items-center px-6">{need ? 'Get the app' : 'Go to sign in'}</Link>
@@ -45,7 +45,7 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
   )
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <div><h3 className="text-[27px] leading-tight">{naira(terms.payoutKobo)}, pay {naira(terms.contributionKobo)} {terms.frequency}</h3><p className="text-base text-soft">You pay {naira(totalPaid(terms))} in total over {cycle(terms)}.</p></div>
+      <div><h3 className="text-[1.6875rem] leading-tight">{naira(terms.payoutKobo)}, pay {naira(terms.contributionKobo)} {terms.frequency}</h3><p className="text-base text-soft">You pay {naira(totalPaid(terms))} in total over {cycle(terms)}.</p></div>
       {group ? (
         <>
           <JoinPanel group={group} slot={slot} pick={setSlot} />
@@ -55,7 +55,7 @@ function JoinBox({ terms, group, reload }: { terms: Terms; group?: OpenGroup; re
               <Field name="phone" label="WhatsApp number" type="tel" inputMode="tel" autoComplete="tel" />
               <Notice>{error}</Notice>
               <Button type="submit" disabled={busy} className="w-full">{busy ? 'Sending…' : slot ? `Ask for slot ${slot}` : 'Ask to join'}</Button>
-              <p className="text-[15px] text-soft">Sending a request is free. Your slot is confirmed when an admin approves it and you make your first payment.</p>
+              <p className="text-[0.9375rem] text-soft">Sending a request is free. Your slot is confirmed when an admin approves it and you make your first payment.</p>
             </>
           )}
         </>
@@ -82,14 +82,14 @@ export default function JoinSection() {
   return (
     <section id="join" className="bg-mist py-16 sm:py-20">
       <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-7 px-5">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <h2 className="text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[50px]">Join a January ajor</h2>
+        <div data-in-each="up" className="flex flex-wrap items-end justify-between gap-5">
+          <h2 className="text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[3.125rem]">Join a January ajor</h2>
           <div className="flex gap-2.5">
-            {(['daily', 'weekly', 'monthly'] as const).map((f) => <button key={f} onClick={() => { setTab(f); setPicked(null) }} aria-pressed={show === f} className={`key px-4 text-[17px] capitalize sm:px-5 ${show === f ? '' : 'key-white'}`}>{f}</button>)}
+            {(['daily', 'weekly', 'monthly'] as const).map((f) => <button key={f} onClick={() => { setTab(f); setPicked(null) }} aria-pressed={show === f} className={`key px-4 text-[1.0625rem] capitalize sm:px-5 ${show === f ? '' : 'key-white'}`}>{f}</button>)}
           </div>
         </div>
         <div className="grid items-start gap-7 lg:grid-cols-[1.55fr_1fr]">
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div data-in-each="pop" className="grid gap-5 sm:grid-cols-2">
             {shown.map((p) => {
               const open = groupFor(p)?.joinSlots ?? [], on = current && same(p, current)
               return (
@@ -101,7 +101,7 @@ export default function JoinSection() {
               )
             })}
           </div>
-          <div id="pick" className="app scroll-mt-4 rounded-[28px] bg-forest p-6 text-white shadow-[0_10px_0_#021a0b] sm:p-7">
+          <div id="pick" data-in="right" className="app scroll-mt-4 rounded-[28px] bg-forest p-6 text-white shadow-[0_10px_0_#021a0b] sm:p-7">
             {current && <JoinBox key={`${current.contributionKobo}-${current.payoutKobo}-${current.frequency}`} terms={current} group={groupFor(current)} reload={reload} />}
           </div>
         </div>

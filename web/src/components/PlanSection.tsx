@@ -21,8 +21,8 @@ export default function PlanSection() {
   return (
     <section id="plan" className="py-16 sm:py-20">
       <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
-        <div className="flex flex-col gap-6">
-          <h2 className="text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[50px]">When would you collect?</h2>
+        <div data-in-each="left" className="flex flex-col gap-6">
+          <h2 className="text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[3.125rem]">When would you collect?</h2>
           <p className="text-xl">Try a package and a slot. A later slot means you save more before your turn and have less to pay after it.</p>
           <Picker label="Package" value={String(pick)} onChange={(v) => setPick(Number(v))} options={choices} />
           <div role="group" aria-label="Slot">
@@ -32,9 +32,9 @@ export default function PlanSection() {
             </div>
           </div>
         </div>
-        <div className="solid flex flex-col gap-6 bg-forest p-7 text-white sm:p-10">
+        <div data-in="pop" className="solid flex flex-col gap-6 bg-forest p-7 text-white sm:p-10">
           <p className="text-xl" aria-live="polite">On {unit[p.frequency]} <b className="text-glow">{turn}</b> of {turn + after / p.contributionKobo}, you collect
-            <span className="mt-1 block text-[clamp(46px,12vw,84px)] leading-none font-black tracking-[-0.05em]"><CountUp to={p.payoutKobo / 100} money ms={500} /></span>
+            <span className="mt-1 block text-[clamp(38px,10vw,70px)] leading-none font-black tracking-[-0.05em]"><CountUp to={p.payoutKobo / 100} money ms={500} /></span>
           </p>
           <div>
             <div className="flex h-9 gap-1 overflow-hidden rounded-xl" aria-hidden="true">

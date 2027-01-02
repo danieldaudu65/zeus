@@ -4,9 +4,10 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api, useLoad } from '@/lib/api'
+import { ajorBody, ajorFields } from '@/components/ajorForm'
 import { AskWindow, Button, Loading } from '@/components/ui'
 import type { Ask } from '@/components/ui'
-import { day, every, lagosNow, naira } from '@/lib/format'
+import { day, every, naira } from '@/lib/format'
 import type { GroupInfo } from '@/lib/types'
 
 type Row = GroupInfo & { openSlots: number; payee?: string; payeeDate?: string }
@@ -27,18 +28,11 @@ export default function Groups() {
         <Button onClick={() => setAsk({
           title: 'New ajor', button: 'Create', text: 'Zeus works out every cash-out date and checks that contributions cover the payout.',
           fields: [
-            { name: 'name', label: 'Name', value: '₦550 daily, January', maxLength: 80 },
-            { name: 'frequency', label: 'Members pay', options: [{ value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }] },
-            { name: 'contribution', label: 'Contribution each time (₦)', inputMode: 'decimal', value: '550' },
-            { name: 'paymentsPerRound', label: 'Payments in one round', inputMode: 'numeric', value: '10', hint: '10 for a cash-out every 10 days. 1 for every week or month.' },
-            { name: 'slotsCount', label: 'Number of slots', inputMode: 'numeric', value: '10' },
-            { name: 'payout', label: 'Payout (₦)', inputMode: 'decimal', value: '50000' },
-            { name: 'startDate', label: 'Start date', type: 'date', value: lagosNow().slice(0, 10) },
+            ...ajorFields(),
             { name: 'tell', label: 'Tell everyone now?', options: [{ value: 'yes', label: 'Yes, notify everyone' }, { value: 'no', label: 'No, I will do it later' }], hint: 'Check the amounts first. A notification can’t be taken back.' },
           ],
           run: async (v) => {
-            const clean = (x: string) => x.replace(/[₦,\s]/g, '')
-            const made = await api<{ id: string }>('/admin_groups', 'POST', { ...v, contribution: clean(v.contribution), payout: clean(v.payout) })
+            const made = await api<{ id: string }>('/admin_groups', 'POST', ajorBody(v))
             router.push(`/admin/groups/view/?id=${made.id}`)
           },
         })}>New ajor</Button>

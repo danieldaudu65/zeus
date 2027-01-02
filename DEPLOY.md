@@ -123,6 +123,8 @@ npm run create-admin -- "Daniel" 0803xxxxxxx
 
 It prints a one-time code. Open the live website, choose **Sign in**, then **First time here**, and set your PIN. Close that terminal afterwards, so your computer goes back to the test database.
 
+To add the January ajors in one go, run `npm run create-ajors` in the same window, before you close it. It skips any that are already there and notifies nobody.
+
 ## 7. Turn on payment reminders
 
 Reminders need a timer on the hosting. Without it, none go out.

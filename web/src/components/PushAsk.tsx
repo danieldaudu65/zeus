@@ -40,11 +40,11 @@ export function PushAsk() {
   return (
     <div className="app fixed inset-0 z-50 flex items-end justify-center bg-deep/75">
       <section role="dialog" aria-modal="true" aria-labelledby="push-title" className="rise flex w-full max-w-[480px] flex-col gap-4 rounded-t-[28px] bg-white px-6 pt-7 pb-[calc(24px+env(safe-area-inset-bottom))] text-lg leading-snug text-forest">
-        <h2 id="push-title" className="text-[30px] leading-tight font-black">Turn on notifications?</h2>
+        <h2 id="push-title" className="text-[1.875rem] leading-tight font-black">Turn on notifications?</h2>
         <p>Zeus will remind you before a payment is due, and tell you when it is confirmed, when your cash-out is sent and when a new ajor opens.</p>
         <Notice>{error}</Notice>
         <Button disabled={busy} onClick={turnOn}>{busy ? 'Please wait…' : 'Turn on'}</Button>
-        <button type="button" onClick={later} className="min-h-11 font-bold underline underline-offset-4">Not now</button>
+        <button type="button" onClick={later} className="min-h-[44px] font-bold underline underline-offset-4">Not now</button>
       </section>
     </div>
   )

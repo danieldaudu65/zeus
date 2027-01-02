@@ -52,10 +52,30 @@ test('a whole ajor', { skip: !uri && 'Set TEST_MONGODB_URI to run this' }, async
     assert.match((await adaApp.get('/member/notifications')).items[0].text, /^New ajor: pay ₦550 daily/);
     const url = `/admin_groups/${made.id}`;
     assert.equal((await boss.post(`${url}/announce`)).status, 409, 'everyone is not told twice in a row');
+
+    // Editing: everything can change before the start, but not a slot someone holds
+    const plan = { name: 'Test', frequency: 'daily', contribution: 550, paymentsPerRound: 10, slotsCount: 2, payout: 10000, startDate: '2026-01-01' };
+    assert.equal((await boss.put(url, { ...plan, slotsCount: 4, contribution: 600, startDate: '2026-02-01' })).status, 200);
+    let edited = await boss.get(url);
+    assert.deepEqual(edited.slots.map((s) => s.date), ['2026-02-10', '2026-02-20', '2026-03-02', '2026-03-12']);
+    assert.equal(edited.group.contributionKobo, 60000);
+    assert.equal((await boss.put(url, { ...plan, payout: 999999 })).status, 400, 'the contributions must cover the payout');
+    await boss.put(`${url}/slots/4`, { userId: ada.member.id });
+    assert.equal((await boss.put(url, plan)).status, 409, 'slot 4 is held');
+    await boss.put(`${url}/slots/4`, { userId: '' });
+    assert.equal((await adaApp.put(url, plan)).status, 403, 'members cannot edit');
+    assert.equal((await boss.put(url, plan)).status, 200);
+    edited = await boss.get(url);
+    assert.deepEqual(edited.slots.map((s) => s.date), ['2026-01-10', '2026-01-20']);
+
     await boss.put(`${url}/slots/1`, { userId: ada.member.id });
     await boss.put(`${url}/slots/2`, { userId: bola.member.id });
     for (const m of [ada, bola]) await boss.post(`/admin_members/${m.member.id}/verify`, { verified: true });
     assert.equal((await boss.post(`${url}/start`)).status, 200);
+    await boss.put(url, { ...plan, name: 'Renamed', contribution: 900 });
+    edited = await boss.get(url);
+    assert.deepEqual([edited.group.name, edited.group.contributionKobo], ['Renamed', 55000], 'only the name changes after the start');
+    await boss.put(url, { name: 'Test' });
 
     // Bola: an admin adds the payment. The same one again needs a second look.
     const byAdmin = { group: made.id, slotNumber: 2, amount: 5500, transferredAt: '2026-01-05T10:00:00+01:00' };

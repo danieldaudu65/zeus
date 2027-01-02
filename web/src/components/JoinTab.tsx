@@ -27,7 +27,7 @@ export default function JoinTab({ data, group, choose, slot, pick, asked }: Prop
         <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none]">
           {data.groups.map((g) => (
             <button key={g.id} aria-pressed={g.id === group?.id} onClick={() => choose(g.id)} className={`w-[176px] flex-none snap-center rounded-[22px] px-4 py-3.5 text-left transition active:translate-y-1 ${g.id === group?.id ? 'bg-go text-deep shadow-[0_7px_0_#14713a]' : 'bg-panel shadow-[0_7px_0_#021a0b]'}`}>
-              Collect<b className="block text-[27px] leading-tight">{naira(g.payoutKobo)}</b>{naira(g.contributionKobo)} {g.frequency}
+              Collect<b className="block text-[1.6875rem] leading-tight">{naira(g.payoutKobo)}</b>{naira(g.contributionKobo)} {g.frequency}
             </button>
           ))}
         </div>

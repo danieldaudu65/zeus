@@ -69,6 +69,9 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `Backend/models/ledger.js` | The official money record |
 | `Backend/middlewave/auth.js` | Login check and admin check |
 | `Backend/scripts/createAdmin.js` | Makes the first super admin |
+| `Backend/scripts/createAjors.js` | Creates the January 2027 ajors (`npm run create-ajors`). Skips any already there, tells nobody |
+| `Backend/utils/groupPlan.js` | Creating and editing an ajor. After the start only its name can change |
+| `web/src/components/RoleSwitch.tsx` | Lets an admin move between the Admin and Member sides with one account |
 | `Backend/tests/ajor.test.js` | Tests for the ajor rules |
 | `Backend/utils/joining.js` | Asking to join, approving, and who may ask for which slot |
 | `web/next.config.ts` | Passes every `/api` call on to the Express server |

@@ -62,7 +62,7 @@ export default function Picker({ label, hideLabel, options, value, onChange, inl
     <div ref={box} onKeyDown={keys} className={`picker ${dark ? 'picker-dark' : ''} ${inline ? '' : 'relative'} ${open ? 'z-20' : ''}`}>
       <span id={`${id}name`} className={hideLabel ? 'sr-only' : 'mb-1.5 block text-base font-bold'}>{label}</span>
       <button ref={face} type="button" role="combobox" {...mark} aria-labelledby={`${id}name ${id}now`} disabled={!options.length} onClick={() => (open ? setOpen(false) : show())} className="picker-face">
-        <span id={`${id}now`} className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3"><b className="truncate">{chosen?.label ?? 'Nothing to choose'}</b>{chosen?.note && <span className="text-[15px] font-medium">{chosen.note}</span>}</span>
+        <span id={`${id}now`} className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3"><b className="truncate">{chosen?.label ?? 'Nothing to choose'}</b>{chosen?.note && <span className="text-[0.9375rem] font-medium">{chosen.note}</span>}</span>
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
       </button>
       <div className={`fold ${inline ? '' : 'picker-over'}`} data-open={open} inert={!open}>
@@ -72,7 +72,7 @@ export default function Picker({ label, hideLabel, options, value, onChange, inl
             <ul ref={list} id={`${id}list`} role="listbox" aria-labelledby={`${id}name`} className="relative max-h-[316px] overflow-y-auto overscroll-contain">
               {shown.map((o, i) => (
                 <li key={o.value} id={`${id}${i}`} role="option" aria-selected={o.value === value} data-at={i === at} onPointerMove={() => i !== at && setAt(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o)}>
-                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3"><b>{o.label}</b>{o.note && <span className="text-[15px]">{o.note}</span>}</span>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3"><b>{o.label}</b>{o.note && <span className="text-[0.9375rem]">{o.note}</span>}</span>
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={o.value === value ? '' : 'invisible'}><path d="M4 13l5 5L20 6" /></svg>
                 </li>
               ))}

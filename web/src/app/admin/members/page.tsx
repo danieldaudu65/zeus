@@ -14,7 +14,7 @@ export default function Members() {
   const [invite, setInvite] = useState<Invite | null>(null)
   if (!data) return <Loading error={error} retry={reload} />
   const isSuper = user?.role === 'super_admin'
-  const link = 'min-h-11 px-1 font-bold underline underline-offset-4'
+  const link = 'min-h-[44px] px-1 font-bold underline underline-offset-4'
 
   return (
     <div>
@@ -39,8 +39,8 @@ export default function Members() {
       <ul>
         {data.members.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-5 border-b border-[#b5dcc2] py-3">
-            <span className="min-w-[200px] flex-1"><strong className="font-extrabold">{m.name}</strong>{m.role !== 'member' && ', admin'}<span className="block text-[15px]">+{m.phone}{m.noApp ? ', no app: add their payments for them' : !m.joined ? ', has not signed in yet' : m.alerts ? ', gets notifications' : ', notifications off'}</span></span>
-            <span className="text-[15px]">{m.verified ? 'Verified' : 'Not verified'}</span>
+            <span className="min-w-[200px] flex-1"><strong className="font-extrabold">{m.name}</strong>{m.role !== 'member' && ', admin'}<span className="block text-[0.9375rem]">+{m.phone}{m.noApp ? ', no app: add their payments for them' : !m.joined ? ', has not signed in yet' : m.alerts ? ', gets notifications' : ', notifications off'}</span></span>
+            <span className="text-[0.9375rem]">{m.verified ? 'Verified' : 'Not verified'}</span>
             {(m.role === 'member' || isSuper) && (
               <>
                 <button className={link} onClick={() => setAsk({

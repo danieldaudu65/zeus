@@ -1,12 +1,13 @@
 'use client'
 
-import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import HomeTab from '@/components/HomeTab'
 import JoinTab from '@/components/JoinTab'
 import type { JoinData } from '@/components/JoinTab'
 import Pay from '@/components/Pay'
 import Picker from '@/components/Picker'
+import RoleSwitch, { homeFor } from '@/components/RoleSwitch'
 import Stage from '@/components/Stage'
 import type { StageApi, StageSlot } from '@/components/Stage'
 import { PushSetting } from '@/components/PushAsk'
@@ -38,6 +39,7 @@ const roundsPaid = (g?: MemberGroup) => (g && g.currentRound ? g.currentRound - 
 
 export default function MemberApp() {
   const { user, signOut } = useSession()
+  const isAdmin = !!user && user.role !== 'member'
   const { data, error, reload } = useLoad<Home>('/member/home')
   const join = useLoad<JoinData>('/member/join')
   const [tab, setTab] = useState<Tab>('home')
@@ -56,6 +58,12 @@ export default function MemberApp() {
 
   const group = data?.groups.find((g) => g.id === chosen) ?? data?.groups[0]
   const joining = join.data?.groups.find((g) => g.id === joinId) ?? join.data?.groups[0]
+
+  // Opening the app from the home screen takes an admin to the side they used last
+  const router = useRouter()
+  useEffect(() => {
+    if (user && homeFor(user) === '/admin' && new URLSearchParams(window.location.search).has('open')) router.replace('/admin')
+  }, [user, router])
 
   // A notification about a new ajor opens the Join screen
   useEffect(() => { if (new URLSearchParams(window.location.search).get('tab') === 'join') setTab('join') }, [])
@@ -139,12 +147,18 @@ export default function MemberApp() {
       <div className="relative mx-auto flex h-full max-w-[480px] flex-col pt-[env(safe-area-inset-top)]">
         <button aria-live="polite" onClick={() => setNote('')} className={`absolute inset-x-3 top-[calc(10px+env(safe-area-inset-top))] z-20 flex items-center gap-3 rounded-[22px] bg-white px-4 py-3.5 text-left leading-snug font-bold text-forest shadow-[0_7px_0_#a9d9b8] transition-all duration-500 ease-[cubic-bezier(.3,1.4,.5,1)] ${note ? '' : 'invisible -translate-y-[160%]'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" width={40} height={40} alt="" />{note}
+          <img src="/icon.svg" width={34} height={34} alt="" />{note}
         </button>
         <header className="flex items-center justify-between px-5 pt-3.5 pb-1">
-          <Logo />
+          {isAdmin ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icon.svg" width={34} height={34} alt="Zeus Ajor" />
+              <RoleSwitch on="member" />
+            </div>
+          ) : <Logo />}
           <button onClick={() => go('alerts')} aria-label={`Alerts${data?.unread && !seenAlerts ? `, ${data.unread} new` : ''}`} className="relative grid size-12 place-items-center rounded-2xl">
-            <Icon d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4" size={26} />
+            <Icon d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4" size={24} />
             {!!data?.unread && !seenAlerts && <span className="absolute top-1 right-0.5 min-w-5 rounded-full bg-glow px-1 text-center text-[13px] leading-5 font-extrabold text-deep">{data.unread}</span>}
           </button>
         </header>
@@ -164,14 +178,13 @@ export default function MemberApp() {
               <PushSetting />
               <Alerts />
               <div className="mt-8 flex flex-wrap gap-3">
-                {user?.role !== 'member' && <Link href="/admin" className="key key-white flex items-center px-5">Admin screen</Link>}
                 <Button look="line" onClick={signOut}>Sign out</Button>
               </div>
             </>
           ) : tab === 'join' ? (
             join.data ? <JoinTab data={join.data} group={joining} choose={(id) => { setJoinId(id); setSlot(0) }} slot={slot} pick={pickSlot} asked={asked} /> : <Loading error={join.error} retry={join.reload} />
           ) : !data ? <Loading error={error} retry={reload} /> : !group ? (
-            <div className="rise flex flex-col gap-4"><h1 className="text-[34px] leading-tight font-black">Welcome, {user?.name}</h1><p className="text-soft">You don&apos;t have a slot yet. Pick an ajor and ask for one.</p><Button onClick={() => go('join')}>Join an ajor</Button></div>
+            <div className="rise flex flex-col gap-4"><h1 className="text-[2.125rem] leading-tight font-black">Welcome, {user?.name}</h1><p className="text-soft">You don&apos;t have a slot yet. Pick an ajor and ask for one.</p><Button onClick={() => go('join')}>Join an ajor</Button></div>
           ) : (
             <>
               {data.groups.length > 1 && (

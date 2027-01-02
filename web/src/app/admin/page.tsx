@@ -35,8 +35,8 @@ export default function Today() {
             {data.requests.map((r) => (
               <article key={r.id} className="flex flex-col gap-3 rounded-3xl bg-forest p-5 text-white">
                 <div className="flex justify-between gap-3">
-                  <div><h2 className="text-lg">{r.name}</h2><p className="text-[15px] text-soft">+{r.phone}<br />{r.group}{r.member ? <><br />Already a member as {r.member}</> : <><br />New person</>}</p></div>
-                  <p className="text-right text-[15px]">Slot<span className="block text-3xl leading-none font-extrabold">{r.slotNumber}</span></p>
+                  <div><h2 className="text-lg">{r.name}</h2><p className="text-[0.9375rem] text-soft">+{r.phone}<br />{r.group}{r.member ? <><br />Already a member as {r.member}</> : <><br />New person</>}</p></div>
+                  <p className="text-right text-[0.9375rem]">Slot<span className="block text-3xl leading-none font-extrabold">{r.slotNumber}</span></p>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <Button onClick={() => setAsk({
@@ -63,7 +63,7 @@ export default function Today() {
           {data.waiting.map((p) => (
             <article key={p.id} className="flex flex-col gap-3 rounded-3xl bg-mist p-5">
               <div className="flex justify-between gap-3">
-                <div><h2 className="text-lg">{p.name}</h2><p className="text-[15px]">{p.group}<br />Says it was sent {moment(p.at)}<br />Receipt uploaded {moment(p.sentAt)}{p.reference && <><br />Ref: {p.reference}</>}</p></div>
+                <div><h2 className="text-lg">{p.name}</h2><p className="text-[0.9375rem]">{p.group}<br />Says it was sent {moment(p.at)}<br />Receipt uploaded {moment(p.sentAt)}{p.reference && <><br />Ref: {p.reference}</>}</p></div>
                 <p className="text-2xl font-extrabold tracking-tight">{naira(p.amountKobo)}</p>
               </div>
               <Notice>{p.warning}</Notice>
@@ -88,8 +88,8 @@ export default function Today() {
             <Link key={g.id} href={`/admin/groups/view/?id=${g.id}`} className="flex flex-col gap-3 rounded-3xl border-2 border-[#b5dcc2] p-5">
               <div><h3 className="text-lg">{g.name}</h3><p>{g.cashOut.done ? `Slot ${g.cashOut.number} is paid. Start the next round.` : `${g.cashOut.name}, slot ${g.cashOut.number}, on ${day(g.cashOut.date)}`}</p></div>
               <Bar part={g.collectedKobo} whole={g.potKobo} track="bg-mist" className="bg-[#1fa64a]" />
-              <p className="text-[15px]">{naira(g.collectedKobo)} of {naira(g.potKobo)} is in.</p>
-              {g.behind.length > 0 && <p className="text-[15px]"><strong>Still to pay:</strong> {g.behind.map((b) => `${b.name} ${naira(b.owedKobo)}${b.noApp ? ' (no app)' : ''}`).join(', ')}</p>}
+              <p className="text-[0.9375rem]">{naira(g.collectedKobo)} of {naira(g.potKobo)} is in.</p>
+              {g.behind.length > 0 && <p className="text-[0.9375rem]"><strong>Still to pay:</strong> {g.behind.map((b) => `${b.name} ${naira(b.owedKobo)}${b.noApp ? ' (no app)' : ''}`).join(', ')}</p>}
             </Link>
           ))}
         </div>

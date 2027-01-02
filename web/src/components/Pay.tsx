@@ -65,7 +65,7 @@ export default function Pay({ g, account, done }: { g: MemberGroup; account: Hom
             <p>2. Send your receipt</p>
             {g.mySlots.map((s) => (
               <label key={s.id} className="block text-base font-bold">{g.mySlots.length > 1 ? `Amount for slot ${s.number} (₦)` : 'Amount sent (₦)'}
-                <input type="number" min="0" step="0.01" inputMode="decimal" value={amounts[s.id]} onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} className="mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] px-4 text-[17px]" />
+                <input type="number" min="0" step="0.01" inputMode="decimal" value={amounts[s.id]} onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} className="mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] px-4 text-[1.0625rem]" />
               </label>
             ))}
             <Field name="time" label="When did you send it?" type="datetime-local" value={lagosNow()} />
@@ -85,7 +85,7 @@ export default function Pay({ g, account, done }: { g: MemberGroup; account: Hom
         <ul>
           {history.data?.items.map((h) => (
             <li key={h.id} className="flex justify-between gap-3 border-b border-line py-3">
-              <span><strong className="block">{naira(h.amountKobo)}</strong><span className="text-sm text-soft">{moment(h.at)}, {h.group}</span>{h.reason && <span className="block text-sm">{h.reason}</span>}</span>
+              <span><strong className="block">{naira(h.amountKobo)}</strong><span className="text-[13px] text-soft">{moment(h.at)}, {h.group}</span>{h.reason && <span className="block text-[13px]">{h.reason}</span>}</span>
               <span className={`text-right font-bold ${h.status ? states[h.status][1] : ''}`}>{h.status ? states[h.status][0] : kinds[h.kind]}</span>
             </li>
           ))}

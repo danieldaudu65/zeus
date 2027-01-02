@@ -9,3 +9,4 @@ export const promptInstall = async () => {}
 export const pushState = () => (phone.alerts ? 'on' : 'ask')
 export const syncPush = async () => phone.alerts
 export async function turnOnPush() { phone.alerts = true; return 'on' }
+export const rightBrowser = () => ({ name: 'Safari', href: '#' })

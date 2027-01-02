@@ -9,7 +9,8 @@
     "start": "node index.js",
     "test": "node --test tests/ajor.test.js",
     "test:flow": "node --test tests/flow.test.js",
-    "create-admin": "node scripts/createAdmin.js"
+    "create-admin": "node scripts/createAdmin.js",
+    "create-ajors": "node scripts/createAjors.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

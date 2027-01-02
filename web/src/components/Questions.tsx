@@ -12,7 +12,7 @@ export default function Questions({ items }: { items: string[][] }) {
         return (
           <div key={question} className="border-b-2 border-[#b5dcc2]">
             <h3>
-              <button type="button" id={`q${i}`} aria-expanded={on} aria-controls={`a${i}`} onClick={() => setOpen(on ? -1 : i)} className="flex min-h-16 w-full items-center justify-between gap-4 py-4 text-left text-[21px] leading-snug font-extrabold">
+              <button type="button" id={`q${i}`} aria-expanded={on} aria-controls={`a${i}`} onClick={() => setOpen(on ? -1 : i)} className="flex min-h-16 w-full items-center justify-between gap-4 py-4 text-left text-[1.3125rem] leading-snug font-extrabold">
                 {question}
                 <span aria-hidden="true" className={`grid size-9 flex-none place-items-center rounded-xl transition duration-300 ${on ? 'rotate-45 bg-forest text-white' : 'bg-go text-deep'}`}>
                   <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="4" strokeLinecap="round"><path d="M12 4v16M4 12h16" /></svg>

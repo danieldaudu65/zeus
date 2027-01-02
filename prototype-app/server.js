@@ -240,6 +240,18 @@ const routes = [
     const g = makeGroup(data)
     return { id: g.id, phones: b.tell === 'yes' ? announce(g) : null }
   }],
+  ['PUT', '/admin_groups/(\\w+)', (b, id) => {
+    const g = find(id), name = text(b.name, 'Give the ajor a name.')
+    if (g.status !== 'filling') { g.name = name; return }
+    const n = +b.slotsCount, held = g.slots.filter((s) => s.user && s.number > n).pop()
+    if (!(n >= 2 && n <= 50)) no('Slots must be a whole number from 2 to 50.')
+    if (held) no(`Slot ${held.number} is already taken, so there can't be fewer than ${held.number} slots.`, 409)
+    const plan = { name, frequency: b.frequency, contributionKobo: kobo(b.contribution), paymentsPerRound: +b.paymentsPerRound, slotsCount: n, payoutKobo: kobo(b.payout), startDate: b.startDate }
+    if (ajor.marginPerRound(plan) < 0) no('The contributions do not cover the payout.')
+    Object.assign(g, plan)
+    g.slots = Array.from({ length: n }, (_, i) => { const date = ajor.cashOutDate(g, i + 1); return { ...(g.slots[i] ?? { id: newId(), number: i + 1, user: null, fromRound: 1, cashedOutAt: null }), date, originalDate: date } })
+    tell(g.slots.map((s) => s.user), `${g.name} has changed. Check your cash-out date in the app.`)
+  }],
   ['GET', '/admin_groups/(\\w+)', (b, id) => {
     const v = view(find(id))
     return {

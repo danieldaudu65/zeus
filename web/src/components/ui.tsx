@@ -6,7 +6,7 @@ import { messageOf } from '@/lib/api'
 import Picker from './Picker'
 import type { Option } from './Picker'
 
-export function Logo({ size = 34, text = true }: { size?: number; text?: boolean }) {
+export function Logo({ size = 30, text = true }: { size?: number; text?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
       <img src="/icon.svg" width={size} height={size} alt={text ? '' : 'Zeus Ajor'} />
@@ -17,7 +17,7 @@ export function Logo({ size = 34, text = true }: { size?: number; text?: boolean
 
 const looks = { go: 'key', dark: 'key key-dark', white: 'key key-white', line: 'min-h-12 rounded-2xl border-2 border-current bg-transparent' }
 export function Button({ look = 'go', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: keyof typeof looks }) {
-  return <button type="button" {...props} className={`px-5 text-[17px] font-extrabold ${looks[look]} ${className}`} />
+  return <button type="button" {...props} className={`px-5 text-[1.0625rem] font-extrabold ${looks[look]} ${className}`} />
 }
 
 export const Bar = ({ part, whole, className = 'bg-go', track = 'bg-forest' }: { part: number; whole: number; className?: string; track?: string }) => (
@@ -38,13 +38,13 @@ export type FieldInfo = {
   options?: Option[]; inputMode?: 'numeric' | 'decimal' | 'tel'; maxLength?: number; autoComplete?: string
 }
 export function Field({ name, label, type = 'text', value, hint, optional, options, ...rest }: FieldInfo) {
-  const look = 'mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] bg-white px-4 text-[17px] text-forest'
+  const look = 'mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] bg-white px-4 text-[1.0625rem] text-forest'
   if (options) return <Choice name={name} label={label} value={value} hint={hint} options={options} />
   return (
     <label className="block text-base font-bold">
       {label}{optional && <span className="font-medium"> (optional)</span>}
       <input name={name} type={type} defaultValue={value} required={!optional} className={look} {...rest} />
-      {hint && <span className="mt-1 block text-[15px] font-medium">{hint}</span>}
+      {hint && <span className="mt-1 block text-[0.9375rem] font-medium">{hint}</span>}
     </label>
   )
 }
@@ -56,7 +56,7 @@ function Choice({ name, label, value, hint, options }: { name: string; label: st
     <div>
       <input type="hidden" name={name} value={now?.value ?? ''} />
       <Picker inline label={label} options={options} value={now?.value ?? ''} onChange={setChosen} />
-      {hint && <p className="mt-1 text-[15px]">{hint}</p>}
+      {hint && <p className="mt-1 text-[0.9375rem]">{hint}</p>}
     </div>
   )
 }

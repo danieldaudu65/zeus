@@ -17,13 +17,23 @@ export function isStandalone() {
     || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
-export type Platform = 'ios' | 'android' | 'inapp' | 'desktop'
+export type Platform = 'ios' | 'iosother' | 'android' | 'inapp' | 'desktop'
+const isIphone = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 export function platform(): Platform {
   const ua = navigator.userAgent
   // WhatsApp, Instagram and others open links in their own browser, which can't install apps
   if (/FBAN|FBAV|Instagram|WhatsApp|Twitter|TikTok|musical_ly|Line\/|; wv\)/i.test(ua)) return 'inapp'
-  if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios'
+  // Chrome, Firefox, Edge, Opera, the Google app and DuckDuckGo on iPhone. The steps are written for Safari.
+  if (isIphone()) return /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo/i.test(ua) ? 'iosother' : 'ios'
   return /Android/i.test(ua) ? 'android' : 'desktop'
+}
+
+// A link that opens this same page in the browser that can install Zeus: Safari on iPhone (iOS 17 or newer), Chrome on Android
+export function rightBrowser() {
+  const page = window.location.href.replace(/^https?:\/\//, '')
+  return isIphone()
+    ? { name: 'Safari', href: `x-safari-https://${page}` }
+    : { name: 'Chrome', href: `intent://${page.split('#')[0]}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end` }
 }
 
 // Not asked for during "npm run dev", or on plain http, where installing is impossible

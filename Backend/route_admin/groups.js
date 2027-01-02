@@ -1,12 +1,10 @@
 const router = require('express').Router();
-const mongoose = require('mongoose');
 const Group = require('../models/group');
-const Slot = require('../models/slot');
 const User = require('../models/user');
 const Payment = require('../models/payment');
-const Audit = require('../models/audit');
 const ajor = require('../utils/ajor');
 const money = require('../utils/money');
+const { readPlan, createGroup, editGroup } = require('../utils/groupPlan');
 const { announce } = require('../utils/announce');
 const { loadGroup, groupInfo, leaderboard } = require('../utils/groupView');
 const { Problem, toKobo, cleanDate, cleanId, needText } = require('../utils/helpers');
@@ -21,31 +19,7 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
     const b = req.body || {};
-    const whole = (v, label, min, max) => {
-        const n = Number(v);
-        if (!Number.isInteger(n) || n < min || n > max) throw new Problem(`${label} must be a whole number from ${min} to ${max}.`);
-        return n;
-    };
-    if (!['daily', 'weekly', 'monthly'].includes(b.frequency)) throw new Problem('Choose daily, weekly or monthly.');
-    const data = {
-        name: needText(b.name, 'Give the ajor a name.').slice(0, 80),
-        frequency: b.frequency,
-        contributionKobo: toKobo(b.contribution, 'Contribution'),
-        paymentsPerRound: whole(b.paymentsPerRound, 'Payments per round', 1, 60),
-        slotsCount: whole(b.slotsCount, 'Slots', 2, 50),
-        payoutKobo: toKobo(b.payout, 'Payout'),
-        startDate: cleanDate(b.startDate),
-    };
-    if (ajor.marginPerRound(data) < 0) throw new Problem('The contributions do not cover the payout.');
-    const id = await mongoose.connection.transaction(async (session) => {
-        const [group] = await Group.create([data], { session });
-        await Slot.insertMany(Array.from({ length: data.slotsCount }, (_, i) => {
-            const date = ajor.cashOutDate(data, i + 1);
-            return { group: group._id, number: i + 1, originalDate: date, date };
-        }), { session });
-        await Audit.create([{ by: req.user._id, action: 'group.create', group: group._id, details: data }], { session });
-        return group._id;
-    });
+    const id = await createGroup(readPlan(b), req.user);
     // The ajor is saved by now, so a problem here must not look like a failed save
     const phones = b.tell === 'yes' ? await announce(id, req.user).catch((err) => { console.error(err); return 0; }) : null;
     res.status(201).json({ success: true, id, phones });
@@ -66,6 +40,11 @@ router.get('/:id', async (req, res) => {
         board: await leaderboard(view),
         payments: payments.map((p) => ({ id: p._id, name: p.user?.name, amountKobo: p.amountKobo, status: p.status, at: p.transferredAt, receipt: p.receipt })),
     });
+});
+
+router.put('/:id', async (req, res) => {
+    await editGroup(cleanId(req.params.id), req.user, req.body);
+    res.json({ success: true });
 });
 
 router.post('/:id/announce', async (req, res) => {

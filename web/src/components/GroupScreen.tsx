@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { API, api, ApiError, useLoad } from '@/lib/api'
+import { ajorBody, ajorFields } from '@/components/ajorForm'
 import { AskWindow, Bar, Button, CopyButton, Loading } from '@/components/ui'
 import type { Ask } from '@/components/ui'
 import { day, every, fromLagos, lagosNow, moment, naira } from '@/lib/format'
@@ -85,22 +86,28 @@ export default function Group() {
       await reload()
     },
   })
+  const edit = () => setAsk({
+    title: 'Edit this ajor', button: 'Save changes',
+    text: g.status === 'filling' ? 'If the money, slots or dates change, everyone already in it is told.' : 'This ajor has started, so only its name can change.',
+    fields: g.status === 'filling' ? ajorFields(g) : ajorFields(g).slice(0, 1),
+    run: (v) => send(base, 'PUT')(ajorBody(v)),
+  })
   const openSlots = slots.filter((s) => !s.userId).map((s) => s.number)
   const post = `${typeof window === 'undefined' ? '' : window.location.origin}/#join\n\n${naira(g.contributionKobo)} ${g.frequency} for ${naira(g.payoutKobo)} ${every(g)}\n\nNumber ${openSlots.join(', ')} available\n\nStarting ${day(g.startDate)}\n\nPick a number and ask to join`
 
-  const link = 'min-h-11 px-1 font-bold underline underline-offset-4'
+  const link = 'min-h-[44px] px-1 font-bold underline underline-offset-4'
   return (
     <div className="flex flex-col gap-10">
       <header>
-        <h1 className="text-3xl">{g.name}</h1>
+        <div className="flex items-start justify-between gap-4"><h1 className="text-3xl">{g.name}</h1><button className={`${link} -mt-1 flex-none`} onClick={edit}>Edit ajor</button></div>
         <p>{naira(g.contributionKobo)} {g.frequency}, {naira(g.payoutKobo)} {every(g)}, {g.slotsCount} slots. Zeus keeps {naira(g.marginKobo)} a round if everyone pays.</p>
       </header>
 
       {g.status === 'filling' && (
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-mist p-6">
-          <div><p>{openSlots.length ? `Open slots: ${openSlots.join(', ')}` : 'Every slot is filled.'}</p>{(told || g.announcedAt) && <p className="text-[15px]" role="status">{told || `Everyone was last told ${moment(g.announcedAt!)}.`}</p>}</div>
-          <Button disabled={openSlots.length > 0} onClick={() => setAsk({ title: 'Start this ajor?', button: 'Start round 1', text: `Every member will owe ${naira(g.roundDueKobo)} for each slot, due by ${day(slots[0].date)}.`, run: send(`${base}/start`) })}>Start ajor</Button>
-          {openSlots.length > 0 && <div className="flex w-full flex-wrap gap-3"><Button look="dark" onClick={tell}>Tell everyone</Button><CopyButton text={post} label="Copy WhatsApp post" look="line" /></div>}
+          <div><p>{openSlots.length ? `Open slots: ${openSlots.join(', ')}. You can start when all are taken.` : 'Every slot is filled.'}</p>{(told || g.announcedAt) && <p className="text-[0.9375rem]" role="status">{told || `Everyone was last told ${moment(g.announcedAt!)}.`}</p>}</div>
+          {!openSlots.length && <Button onClick={() => setAsk({ title: 'Start this ajor?', button: 'Start round 1', text: `Every member will owe ${naira(g.roundDueKobo)} for each slot, due by ${day(slots[0].date)}.`, run: send(`${base}/start`) })}>Start ajor</Button>}
+          {openSlots.length > 0 && <div className="grid w-full grid-cols-2 items-start gap-3 sm:max-w-[420px]"><Button look="dark" className="px-2!" onClick={tell}>Tell everyone</Button><CopyButton text={post} label="Copy post" look="line" className="px-2!" /></div>}
         </section>
       )}
 
@@ -135,16 +142,23 @@ export default function Group() {
         <h2 className="mb-2 text-2xl">Slots</h2>
         <ol>
           {slots.map((s) => (
-            <li key={s.id} className="grid grid-cols-[32px_1fr] items-center gap-x-3 border-b border-[#b5dcc2] py-3 md:grid-cols-[32px_1.2fr_1fr_310px]">
+            <li key={s.id} className={`grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-[#b5dcc2] py-2.5 ${s.userId ? 'md:grid-cols-[2rem_1.2fr_1fr_27rem]' : ''}`}>
               <span className="text-xl font-extrabold">{s.number}</span>
-              <span><strong className="font-extrabold">{s.name}</strong><span className="block text-[15px]">{s.cashedOut ? 'Cashed out' : day(s.date)}{s.date !== s.originalDate && !s.cashedOut && `, first set for ${day(s.originalDate)}`}{s.userId && !s.verified && ', not verified'}{s.noApp && ', no app'}</span></span>
-              <span className={`col-start-2 md:col-start-auto ${s.oldDebt ? 'font-extrabold text-[#a3210f]' : ''}`}>{stand(s)}</span>
-              <span className="col-start-2 flex flex-wrap gap-x-4 md:col-start-auto md:justify-end">
-                {s.userId && g.status !== 'completed' && <button className={link} onClick={() => pay(s)}>Add payment</button>}
-                {s.phone && g.status !== 'completed' && <a className={`${link} inline-flex items-center`} href={update(s)} target="_blank" rel="noreferrer">WhatsApp</a>}
-                {active && <button className={link} onClick={() => fee(s)}>Fee</button>}
-                {!s.cashedOut && g.status !== 'completed' && <><button className={link} onClick={() => date(s)}>Date</button><button className={link} onClick={() => assign(s)}>{s.userId ? 'Change' : 'Give out'}</button></>}
-              </span>
+              <span className="min-w-0"><strong className="block truncate font-extrabold">{s.name}</strong><span className="block text-[0.9375rem]">{s.cashedOut ? 'Cashed out' : day(s.date)}{s.date !== s.originalDate && !s.cashedOut && `, first set for ${day(s.originalDate)}`}{s.userId && !s.verified && ', not verified'}{s.noApp && ', no app'}</span></span>
+              {s.userId && (
+                <span className={`text-right md:text-left ${s.oldDebt ? 'text-[#a3210f]' : ''}`}>
+                  <strong className="block font-extrabold">{s.owed ? `${naira(s.owed)} to pay` : s.credit || active ? 'Paid' : ''}</strong>
+                  {s.owed ? <>{!!s.oldDebt && <span className="block text-[0.9375rem]">{naira(s.oldDebt)} is old</span>}{!!s.feeOwed && <span className="block text-[0.9375rem]">{naira(s.feeOwed)} late fee</span>}</> : !!s.credit && <span className="block text-[0.9375rem]">{naira(s.credit)} ahead</span>}
+                </span>
+              )}
+              {g.status !== 'completed' && (
+                <span className={`flex flex-wrap items-center gap-x-3 ${s.userId ? 'col-span-full -mx-1 gap-x-2! text-[0.9375rem] md:col-span-1 md:mx-0 md:justify-end' : ''}`}>
+                  {s.userId && <button className={link} onClick={() => pay(s)}>Add payment</button>}
+                  {s.phone && <a className={`${link} inline-flex items-center`} href={update(s)} target="_blank" rel="noreferrer">WhatsApp</a>}
+                  {active && <button className={link} onClick={() => fee(s)}>Fee</button>}
+                  {!s.cashedOut && <><button className={link} onClick={() => date(s)}>Date</button><button className={link} onClick={() => assign(s)}>{s.userId ? 'Change' : 'Give out'}</button></>}
+                </span>
+              )}
             </li>
           ))}
         </ol>
@@ -154,7 +168,7 @@ export default function Group() {
         {data.roster && (
           <section className="flex flex-col gap-3">
             <h2 className="text-2xl">Roster for WhatsApp</h2>
-            <pre className="rounded-2xl bg-mist p-4 font-sans text-[15px] leading-relaxed whitespace-pre-wrap">{data.roster}</pre>
+            <pre className="rounded-2xl bg-mist p-4 font-sans text-[0.9375rem] leading-relaxed whitespace-pre-wrap">{data.roster}</pre>
             <CopyButton text={data.roster} label="Copy roster" />
           </section>
         )}
@@ -172,7 +186,7 @@ export default function Group() {
           <ul>
             {data.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-x-5 border-b border-[#b5dcc2] py-2">
-                <span className="min-w-[180px] flex-1"><strong className="font-extrabold">{naira(p.amountKobo)}</strong> {p.name}<span className="block text-[15px]">{moment(p.at)}</span></span>
+                <span className="min-w-[180px] flex-1"><strong className="font-extrabold">{naira(p.amountKobo)}</strong> {p.name}<span className="block text-[0.9375rem]">{moment(p.at)}</span></span>
                 {p.receipt && <a className="py-2.5 font-bold underline underline-offset-4" href={`${API}/member/receipts/${p.receipt}`} target="_blank" rel="noreferrer">Receipt</a>}
                 {p.status === 'reversed' ? <span>Reversed</span> : <button className={link} onClick={() => setAsk({
                   title: `Reverse ${naira(p.amountKobo)} from ${p.name}?`, button: 'Reverse payment', text: 'Use this when a payment was confirmed by mistake. The record stays, with a reversal beside it.',

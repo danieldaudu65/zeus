@@ -1,21 +1,24 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef } from 'react'
 import AppSection from '@/components/AppSection'
 import JoinSection from '@/components/JoinSection'
 import PlanSection from '@/components/PlanSection'
 import Questions from '@/components/Questions'
+import { homeFor } from '@/components/RoleSwitch'
 import RecordBand from '@/components/RecordBand'
-import Reveal from '@/components/Reveal'
+import Reveal, { ScrollMotion } from '@/components/Reveal'
 import Stage from '@/components/Stage'
 import type { StageApi } from '@/components/Stage'
 import { Logo } from '@/components/ui'
 import { whatsapp } from '@/lib/contact'
+import { isStandalone } from '@/lib/install'
 import { useSession } from '@/lib/session'
 
 const wrap = 'mx-auto w-full max-w-[1200px] px-5'
-const big = 'text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[50px]'
+const big = 'text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[3.125rem]'
 const sample = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, open: i === 8 }))
 
 const steps = [
@@ -50,28 +53,32 @@ const questions = [
 export default function Site() {
   const { user } = useSession()
   const stage = useRef<StageApi | null>(null)
+  const router = useRouter()
+  // A Zeus link tapped on Android opens the installed app, so take members straight to their ajor
+  useEffect(() => { if (user && isStandalone()) router.replace(homeFor(user)) }, [user, router])
   const toJoin = () => document.getElementById('join')?.scrollIntoView()
 
   return (
     <div className="overflow-x-clip text-lg leading-normal">
+      <ScrollMotion />
       <header className="bg-forest pt-[calc(20px+env(safe-area-inset-top))] pb-14 text-white">
         <div className={`${wrap} flex flex-col gap-5`}>
           <nav className="flex items-center gap-x-3 text-base font-bold sm:gap-x-7 sm:text-lg">
-            <span className="mr-auto"><Logo size={38} /></span>
+            <span className="mr-auto"><Logo size={32} /></span>
             <a href="#about" className="py-2.5">About</a>
             <a href="#steps" className="hidden py-2.5 sm:block">Steps</a>
             <a href="#rules" className="hidden py-2.5 sm:block">Rules</a>
             <a href="#questions" className="hidden py-2.5 md:block">Questions</a>
             <a href="#contact" className="py-2.5 max-[379px]:hidden">Contact</a>
-            <Link href={user ? (user.role === 'member' ? '/app' : '/admin') : '/sign-in'} className="py-2.5 underline underline-offset-4">{user ? 'My ajor' : 'Sign in'}</Link>
+            <Link href={user ? homeFor(user) : '/sign-in'} className="py-2.5 underline underline-offset-4">{user ? 'My ajor' : 'Sign in'}</Link>
           </nav>
           <div className="grid items-center gap-x-8 md:grid-cols-[1fr_1.15fr]">
             <div className="rise flex flex-col items-start gap-6">
-              <h1 className="text-[56px] leading-[0.98] font-black tracking-[-0.045em] sm:text-[72px]">Your place in the circle is open</h1>
+              <h1 className="text-[3.5rem] leading-[0.98] font-black tracking-[-0.045em] sm:text-[4.5rem]">Your place in the circle is open</h1>
               <p className="max-w-[27em] text-xl">Join an ajor, pay the same amount as everyone else, and collect the full payout when it is your turn.</p>
               <button onClick={toJoin} className="key px-8 text-xl">Join an ajor</button>
             </div>
-            <Stage view="circle" slots={sample} api={stage} onReady={() => stage.current?.face(9)} touch="pan-y" onTap={(n) => { if (n === 9) toJoin() }} className="h-[400px] md:h-[540px]" />
+            <div className="sink"><Stage view="circle" slots={sample} api={stage} onReady={() => stage.current?.face(9)} touch="pan-y" onTap={(n) => { if (n === 9) toJoin() }} className="h-[400px] md:h-[540px]" /></div>
           </div>
         </div>
       </header>
@@ -80,8 +87,8 @@ export default function Site() {
 
       <section id="about" className="py-16 sm:py-20">
         <div className={`${wrap} grid gap-6 md:grid-cols-[1fr_1.7fr] md:gap-16`}>
-          <h2 className={big}>About Zeus Ajor</h2>
-          <Reveal className="flex flex-col gap-4 text-xl">
+          <h2 data-in="left" className={big}>About Zeus Ajor</h2>
+          <Reveal from="right" className="flex flex-col gap-4 text-xl">
             <p>Zeus Ajor is a savings circle on WhatsApp, run by Daniel and Hera. Everyone pays the same amount, and each round one member collects the full payout.</p>
             <p>The app keeps the record. You can see what you have paid, who collects next and the date of your own cash-out.</p>
           </Reveal>
@@ -89,9 +96,9 @@ export default function Site() {
       </section>
 
       <section id="steps" className="bg-go py-14 text-deep">
-        <Reveal className={`${wrap} grid gap-10 md:grid-cols-3`}>
+        <Reveal from="pop" className={`${wrap} grid gap-10 md:grid-cols-3`}>
           {steps.map(([img, title, text]) => (
-            <div key={title}><div className="flex h-32 items-end"><img src={`/3d/${img}.webp`} alt="" className="bob max-h-32 w-auto max-w-[200px]" /></div><h2 className="mt-5 mb-1.5 text-[27px] leading-tight">{title}</h2>{text}</div>
+            <div key={title}><div className="flex h-32 items-end"><img src={`/3d/${img}.webp`} alt="" className="bob max-h-32 w-auto max-w-[200px]" /></div><h2 className="mt-5 mb-1.5 text-[1.6875rem] leading-tight">{title}</h2>{text}</div>
           ))}
         </Reveal>
       </section>
@@ -103,40 +110,40 @@ export default function Site() {
 
         <section className="bg-forest pt-16 text-white">
           <div className={`${wrap} grid items-end gap-10 md:grid-cols-2`}>
-            <Reveal className="flex flex-col gap-4 md:pb-16"><h2 className={big}>Pay on time and climb to the top</h2><p className="text-xl">You earn points for paying on time, never for paying more. See your streak and your place in your ajor.</p></Reveal>
+            <Reveal from="left" className="flex flex-col gap-4 md:pb-16"><h2 className={big}>Pay on time and climb to the top</h2><p className="text-xl">You earn points for paying on time, never for paying more. See your streak and your place in your ajor.</p></Reveal>
             <Stage lazy view="podium" slots={sample} touch="pan-y" onTap={() => {}} className="h-[300px] sm:h-[380px]" />
           </div>
         </section>
 
         <section className="py-16 sm:py-20">
           <div className={wrap}>
-            <h2 className={big}>Your money, on record</h2>
-            <Reveal className="mt-9 grid gap-9 md:grid-cols-3 md:gap-12">{care.map(([title, text]) => <div key={title} className="border-t-[6px] border-go pt-5"><h3 className="mb-1.5 text-[25px] leading-tight">{title}</h3>{text}</div>)}</Reveal>
+            <h2 data-in="left" className={big}>Your money, on record</h2>
+            <Reveal className="mt-9 grid gap-9 md:grid-cols-3 md:gap-12">{care.map(([title, text]) => <div key={title} className="border-t-[6px] border-go pt-5"><h3 className="mb-1.5 text-[1.5625rem] leading-tight">{title}</h3>{text}</div>)}</Reveal>
           </div>
         </section>
 
         <section id="rules" className="bg-mist py-16 sm:py-20">
           <div className={`${wrap} grid gap-8 md:grid-cols-[1fr_1.7fr] md:gap-16`}>
-            <h2 className={big}>Know the rules before you join</h2>
-            <Reveal className="flex flex-col gap-5">{rules.map(([title, text]) => <p key={title}><strong className="text-[21px] font-extrabold">{title}</strong> {text}</p>)}</Reveal>
+            <h2 data-in="left" className={big}>Know the rules before you join</h2>
+            <Reveal from="right" className="flex flex-col gap-5">{rules.map(([title, text]) => <p key={title}><strong className="text-[1.3125rem] font-extrabold">{title}</strong> {text}</p>)}</Reveal>
           </div>
         </section>
         <section id="questions" className="py-16 sm:py-20">
           <div className={`${wrap} grid gap-8 md:grid-cols-[1fr_1.7fr] md:gap-16`}>
-            <h2 className={big}>Questions people ask</h2>
-            <Questions items={questions} />
+            <h2 data-in="left" className={big}>Questions people ask</h2>
+            <div data-in="up"><Questions items={questions} /></div>
           </div>
         </section>
         <section id="contact" className="bg-go py-14 text-deep">
-          <div className={`${wrap} flex flex-wrap items-center justify-between gap-6`}>
+          <div data-in-each="up" className={`${wrap} flex flex-wrap items-center justify-between gap-6`}>
             <div className="flex flex-col gap-2"><h2 className={big}>Talk to an admin</h2><p className="text-xl">Ask anything before you join. We reply on WhatsApp.</p></div>
             <a href={`https://wa.me/${whatsapp}`} className="key key-white flex items-center px-8 text-xl">Message us on WhatsApp</a>
           </div>
         </section>
       </main>
       <footer className="bg-deep pt-14 pb-[calc(56px+env(safe-area-inset-bottom))] text-white">
-        <div className={`${wrap} grid gap-10 md:grid-cols-[1.7fr_1fr_1fr]`}>
-          <div className="flex flex-col items-start gap-5"><Logo size={44} /><p className="text-[30px] leading-tight font-black tracking-tight">Plan ahead. Choose wisely. Be ready.</p></div>
+        <div data-in-each="up" className={`${wrap} grid gap-10 md:grid-cols-[1.7fr_1fr_1fr]`}>
+          <div className="flex flex-col items-start gap-5"><Logo size={38} /><p className="text-[1.875rem] leading-tight font-black tracking-tight">Plan ahead. Choose wisely. Be ready.</p></div>
           <nav aria-label="Pages" className="flex flex-col items-start font-bold"><a href="#plan" className="py-2">Try a slot</a><a href="#app" className="py-2">The app</a><a href="#rules" className="py-2">Rules</a><a href="#questions" className="py-2">Questions</a></nav>
           <nav aria-label="Get started" className="flex flex-col items-start font-bold"><a href="#join" className="py-2">Join an ajor</a><Link href="/sign-in" className="py-2">Sign in</Link><a href={`https://wa.me/${whatsapp}`} className="py-2">WhatsApp an admin</a></nav>
         </div>

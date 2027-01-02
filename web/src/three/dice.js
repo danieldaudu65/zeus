@@ -25,18 +25,31 @@ export function makeClack(rate, random = Math.random) {
   return data
 }
 
-// Phones only allow sound after a tap, so get ready on the first one
-function wake() {
+// Phones only allow sound after a tap, so get ready on every one. iPhones also stop the sound
+// when the app is left or a call comes in, and sometimes never bring it back. Then a new one is made.
+let stale = false, asked = 0
+function build() {
+  audio?.close?.()?.catch?.(() => {})
+  audio = new (window.AudioContext || window.webkitAudioContext)()
+  master = audio.createDynamicsCompressor()
+  const volume = audio.createGain(); volume.gain.value = 1.6
+  volume.connect(master).connect(audio.destination); master = volume
+  clacks = Array.from({ length: 8 }, () => { const b = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.11), audio.sampleRate); b.getChannelData(0).set(makeClack(audio.sampleRate)); return b })
+  stale = false; asked = 0
+}
+function wake(e) {
   if (!on) return
   try {
-    if (!audio) {
-      audio = new (window.AudioContext || window.webkitAudioContext)()
-      master = audio.createDynamicsCompressor(); master.connect(audio.destination)
-      clacks = Array.from({ length: 8 }, () => { const b = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.11), audio.sampleRate); b.getChannelData(0).set(makeClack(audio.sampleRate)); return b })
-    }
-    if (audio.state !== 'running') audio.resume()?.catch?.(() => {})
-  } catch { on = false }
+    const lifted = e?.type !== 'pointerdown' // iPhones count lifting the finger as the tap, not touching down
+    if (!audio || audio.state === 'closed' || (lifted && (stale || asked >= 2))) build()
+    if (audio.state === 'running') { asked = 0; return }
+    if (lifted) asked++
+    audio.resume()?.catch?.(() => {})
+    const quiet = audio.createBufferSource() // a silent moment, which unlocks sound on iPhones
+    quiet.buffer = audio.createBuffer(1, 1, audio.sampleRate); quiet.connect(audio.destination); quiet.start()
+  } catch { audio = null }
 }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) stale = true })
 
 function clack(power, after = 0, pitch = 1) {
   if (!on || audio?.state !== 'running') return
@@ -87,10 +100,10 @@ export function createDice(box) {
     on = !on
     try { localStorage.setItem('zeus-sound', on ? 'on' : 'off') } catch { /* private mode */ }
     paint()
-    if (on) { wake(); setTimeout(() => { clack(0.6); clack(0.4, 0.09); clack(0.25, 0.2) }, 60) }
+    if (on) { wake(e); setTimeout(() => { clack(0.8); clack(0.5, 0.09); clack(0.3, 0.2) }, 150) }
   })
   paint(); box.append(button)
-  const taps = ['pointerdown', 'pointerup', 'touchend', 'keydown']
+  const taps = ['pointerdown', 'touchend', 'click', 'keydown']
   for (const t of taps) window.addEventListener(t, wake, { capture: true, passive: true })
   return {
     start: dice.start, roll: dice.roll,
