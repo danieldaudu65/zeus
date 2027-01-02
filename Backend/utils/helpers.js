@@ -57,6 +57,6 @@ function setAuthCookie(res, user) {
     res.cookie('token', token, { ...cookieOptions(), maxAge: 30 * 24 * 60 * 60 * 1000 });
 }
 
-const publicUser = (u) => ({ id: u._id, name: u.name, phone: u.phone, role: u.role, verified: !!u.verifiedAt });
+const publicUser = (u) => ({ id: u._id, name: u.name, phone: u.phone, role: u.role, verified: !!u.verifiedAt, icon: u.icon || '' });
 
 module.exports = { Problem, cleanPhone, toKobo, naira, cleanDate, cleanId, needText, newSetupCode, setAuthCookie, cookieOptions, publicUser };

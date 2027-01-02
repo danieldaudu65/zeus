@@ -1,16 +1,21 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { api, useLoad } from '@/lib/api'
 import { AskWindow, Button, InviteCard, Loading } from '@/components/ui'
 import type { Ask, Invite } from '@/components/ui'
+import { place } from '@/lib/format'
 import { useSession } from '@/lib/session'
 import type { Member } from '@/lib/types'
 
-type Show = 'all' | 'joined' | 'waiting' | 'noapp'
+type Show = 'all' | 'joined' | 'waiting' | 'noapp' | 'on' | 'off'
 const groupOf = (m: Member): Show => (m.joined ? 'joined' : m.noApp ? 'noapp' : 'waiting')
+const isIn = (m: Member, s: Show) => s === 'all' || (s === 'on' ? m.joined && !!m.alerts : s === 'off' ? m.joined && !m.alerts : groupOf(m) === s)
+const empty: Partial<Record<Show, string>> = { waiting: 'Everyone has signed up.', on: 'Nobody has turned on notifications yet.', off: 'Everyone who signed up gets notifications.' }
 
 export default function Members() {
+  const rank = useLoad<{ board: { id: string; points: number; place: number }[] }>('/admin_members/rank')
   const { user } = useSession()
   const { data, error, reload } = useLoad<{ members: Member[] }>('/admin_members')
   const [ask, setAsk] = useState<Ask | null>(null)
@@ -20,9 +25,10 @@ export default function Members() {
   const isSuper = user?.role === 'super_admin'
   const link = 'min-h-[44px] px-1 font-bold underline underline-offset-4'
 
-  const count = (s: Show) => data.members.filter((m) => s === 'all' || groupOf(m) === s).length
-  const tabs = ([['all', 'All'], ['joined', 'Signed up'], ['waiting', 'Not yet'], ['noapp', 'No app']] as const).filter(([s]) => s !== 'noapp' || count(s))
-  const shown = data.members.filter((m) => show === 'all' || groupOf(m) === show)
+  const count = (s: Show) => data.members.filter((m) => isIn(m, s)).length
+  const tabs = ([['all', 'All'], ['joined', 'Signed up'], ['waiting', 'Not yet'], ['on', 'Notifications on'], ['off', 'Notifications off'], ['noapp', 'No app']] as const).filter(([s]) => s !== 'noapp' || count(s))
+  const shown = data.members.filter((m) => isIn(m, show))
+  const standing = (id: string) => rank.data?.board.find((p) => p.id === id && p.points > 0)
 
   return (
     <div>
@@ -47,14 +53,18 @@ export default function Members() {
       <div className="-mx-5 mb-3 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
         {tabs.map(([s, label]) => <button key={s} aria-pressed={show === s} onClick={() => setShow(s)} className={`min-h-[44px] flex-none rounded-xl px-4 font-bold ${show === s ? 'bg-forest text-white' : 'bg-mist'}`}>{label} {count(s)}</button>)}
       </div>
-      {!shown.length && <p className="py-6">{show === 'waiting' ? 'Everyone has signed up.' : 'Nobody here yet.'}</p>}
+      {!shown.length && <p className="py-6">{empty[show] ?? 'Nobody here yet.'}</p>}
       <ul>
         {shown.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-x-4 border-b border-[#b5dcc2] py-3">
-            <span className="min-w-[200px] flex-1"><strong className="font-extrabold">{m.name}</strong>{m.role !== 'member' && ', admin'}<span className="block text-[0.9375rem]">+{m.phone}</span><span className="block text-[0.9375rem]">{m.verified ? 'Verified' : 'Not verified'}{m.joined && (m.alerts ? ', gets notifications' : ', notifications off')}{m.noApp && ', add their payments for them'}</span></span>
-            <span className={`rounded-lg px-2.5 py-1 text-[0.9375rem] font-bold ${m.joined ? 'bg-go text-deep' : m.noApp ? 'bg-mist' : 'bg-[#ffe9b8] text-[#5c3b00]'}`}>{m.joined ? 'Signed up' : m.noApp ? 'No app' : 'Not yet'}</span>
+            <span className="min-w-[150px] flex-1"><strong className="font-extrabold">{m.name}</strong>{m.role !== 'member' && ', admin'}<span className="block text-[0.9375rem]">+{m.phone}</span><span className="block text-[0.9375rem]">{m.verified ? 'Verified' : 'Not verified'}{m.noApp && ', add their payments for them'}{standing(m.id) && `, ${place(standing(m.id)!.place)} with ${standing(m.id)!.points} points`}</span></span>
+            <span className="flex flex-col items-end gap-1.5">
+              <span className={`rounded-lg px-2.5 py-1 text-[0.9375rem] font-bold ${m.joined ? 'bg-go text-deep' : m.noApp ? 'bg-mist' : 'bg-[#ffe9b8] text-[#5c3b00]'}`}>{m.joined ? 'Signed up' : m.noApp ? 'No app' : 'Not yet'}</span>
+              {m.joined && <span className={`rounded-lg px-2.5 py-1 text-[0.9375rem] font-bold ${m.alerts ? 'bg-mist' : 'bg-[#ffe9b8] text-[#5c3b00]'}`}>{m.alerts ? 'Notifications on' : 'Notifications off'}</span>}
+            </span>
             {(m.role === 'member' || isSuper) && (
               <div className="-mx-1 flex w-full flex-wrap gap-x-4 sm:w-auto">
+                {m.joined && <Link className={`${link} inline-flex items-center`} href={`/admin/messages/?to=member:${m.id}`}>Message</Link>}
                 <button className={link} onClick={() => setAsk({
                   title: m.verified ? `Remove ${m.name}'s verification?` : `Mark ${m.name} as verified?`, button: 'Yes, save',
                   text: m.verified ? 'They will not be able to cash out until verified again.' : 'Do this after the call, ID and guarantor checks. Zeus stores only that they are verified, not their documents.',

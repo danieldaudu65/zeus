@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { API, api, useLoad } from '@/lib/api'
 import { AskWindow, Bar, Button, InviteCard, Loading, Notice } from '@/components/ui'
 import type { Ask, Invite } from '@/components/ui'
+import Leaderboard from '@/components/Leaderboard'
 import RecordCard from '@/components/RecordCard'
 import { day, fromLagos, moment, naira, toLagos } from '@/lib/format'
 import type { Today as TodayData } from '@/lib/types'
@@ -94,6 +95,7 @@ export default function Today() {
           ))}
         </div>
       </section>
+      <Leaderboard />
       <RecordCard setAsk={setAsk} />
       {ask && <AskWindow ask={ask} close={() => setAsk(null)} />}
     </div>

@@ -43,7 +43,7 @@ function JoinBox({ group, first, reload }: { group: OpenGroup; first: number; re
   )
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <div><h3 className="text-[1.6875rem] leading-tight">{naira(group.payoutKobo)}, pay {naira(group.contributionKobo)} {group.frequency}</h3><p className="text-base text-soft">You pay {naira(totalPaid(group))} in total over {cycle(group)}.</p></div>
+      <div><h3 className="text-[1.6875rem] leading-tight">{naira(group.payoutKobo)}, pay {naira(group.contributionKobo)} {group.frequency}</h3><p className="text-base font-bold">{group.name}</p><p className="text-base text-soft">You pay {naira(totalPaid(group))} in total over {cycle(group)}.</p></div>
       {group.openSlots.length ? (
         <>
           <JoinPanel group={group} slot={slot} pick={setSlot} />
@@ -104,7 +104,7 @@ export default function JoinSection({ ajors, start }: { ajors: Ajors; start?: { 
                   <button key={g.id} aria-pressed={on} onClick={() => { setPicked(g.id); if (window.innerWidth < 1024) setTimeout(() => document.getElementById('pick')?.scrollIntoView(), 30) }}
                     className={`tilt flex min-h-48 flex-col justify-between gap-3 rounded-3xl px-6 py-5 text-left text-deep transition active:translate-y-1.5 active:shadow-none ${on ? 'bg-go shadow-[0_8px_0_#14713a]' : 'bg-white shadow-[0_8px_0_#b5dcc2]'}`}>
                     <span className="flex w-full items-start justify-between gap-2"><span className="text-base font-bold">Collect<span className="block text-4xl leading-tight font-black tracking-tighter">{naira(g.payoutKobo)}</span></span><img src={`/3d/${pile(g.payoutKobo)}.webp`} alt="" className="w-[78px]" /></span>
-                    <span className="text-base"><span className="block text-xl font-extrabold">Pay {naira(g.contributionKobo)} {g.frequency}</span>{g.slotsCount} slots, one cash-out {every(g)}.{g.status !== 'active' && ` Starts ${day(g.startDate)}.`}<span className="block font-extrabold">{note(g)}</span></span>
+                    <span className="text-base"><span className="block text-xl font-extrabold">Pay {naira(g.contributionKobo)} {g.frequency}</span><span className="block font-bold">{g.name}</span>{g.slotsCount} slots, one cash-out {every(g)}.{g.status !== 'active' && ` Starts ${day(g.startDate)}.`}<span className="block font-extrabold">{note(g)}</span></span>
                   </button>
                 )
               })}

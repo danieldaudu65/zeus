@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { api, messageOf } from '@/lib/api'
-import { naira } from '@/lib/format'
+import { day, naira } from '@/lib/format'
 import type { OpenGroup } from '@/lib/types'
 import Glide from './Glide'
 import JoinPanel from './JoinPanel'
@@ -29,7 +29,7 @@ export default function JoinTab({ data, group, choose, slot, pick, asked }: Prop
         <Glide still={picked || !!slot} className="glide -mx-5 flex gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none]">
           {data.groups.map((g) => (
             <button key={g.id} aria-pressed={g.id === group?.id} onClick={() => { setPicked(true); choose(g.id) }} className={`w-[38%] flex-none rounded-[20px] px-3.5 py-3 text-left transition active:translate-y-1 ${g.id === group?.id ? 'bg-go text-deep shadow-[0_7px_0_#14713a]' : 'bg-panel shadow-[0_7px_0_#021a0b]'}`}>
-              Collect<b className="block text-[1.375rem] leading-tight">{naira(g.payoutKobo)}</b><span className="block text-[0.9375rem] whitespace-nowrap">{naira(g.contributionKobo)} {g.frequency}</span>
+              Collect<b className="block text-[1.375rem] leading-tight">{naira(g.payoutKobo)}</b><span className="block text-[0.9375rem] whitespace-nowrap">{naira(g.contributionKobo)} {g.frequency}</span><span className="block text-[0.9375rem] font-bold whitespace-nowrap">Starts {day(g.startDate)}</span>
             </button>
           ))}
         </Glide>
@@ -38,7 +38,7 @@ export default function JoinTab({ data, group, choose, slot, pick, asked }: Prop
         <section className="solid bg-panel p-5"><h2 className="text-xl">You asked for slot {waiting.slotNumber}</h2><p className="mt-1 text-soft">An admin will reply soon. You&apos;ll see it in Alerts.</p></section>
       ) : (
         <>
-          <p className="-mb-1 font-bold">Slots in {naira(group.contributionKobo)} {group.frequency}</p>
+          <div className="-mb-1"><h2 className="text-lg">{group.name}</h2><p className="text-soft">{group.openSlots.length} of {group.slotsCount} slots free</p></div>
           <JoinPanel group={group} slot={slot} pick={pick} />
           <Notice>{error}</Notice>
           <Button disabled={!slot || busy} onClick={ask}>{busy ? 'Sending…' : slot ? `Ask for slot ${slot} in ${naira(group.contributionKobo)} ${group.frequency}` : 'Pick a slot'}</Button>

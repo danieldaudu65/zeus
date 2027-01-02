@@ -50,14 +50,14 @@ async function sendToDevices(jobs) {
     return sent;
 }
 
-// messages: [{ user, text }]. Never throws: a failed notification must not undo a saved payment.
+// messages: [{ user, text, title, url }]. Never throws: a failed notification must not undo a saved payment.
 async function pushTo(messages) {
     try {
         if (!messages.length) return 0;
         const devices = await PushDevice.find({ user: { $in: messages.map((m) => m.user) } }).lean();
         return await sendToDevices(messages.flatMap((m) => devices
             .filter((d) => String(d.user) === String(m.user))
-            .map((device) => ({ device, message: { title: 'Zeus Ajor', body: m.text, url: '/app' } }))));
+            .map((device) => ({ device, message: { title: m.title || 'Zeus Ajor', body: m.text, url: m.url || '/app' } }))));
     } catch (err) {
         console.error('Notifications failed:', err.message);
         return 0;
@@ -76,4 +76,4 @@ async function transact(work) {
     return result;
 }
 
-module.exports = { pushKeys, sendToDevices, transact };
+module.exports = { pushKeys, pushTo, sendToDevices, transact };

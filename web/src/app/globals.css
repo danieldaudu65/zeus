@@ -22,6 +22,9 @@
   body { @apply bg-white text-forest font-medium antialiased; }
   h1, h2, h3, b { @apply font-extrabold tracking-tight; }
   input, textarea { font-size: 16px !important; } /* smaller text here makes iPhones zoom in */
+  /* iPhones draw date boxes short, with the text at the top */
+  input[type='date'], input[type='datetime-local'] { appearance: none; display: flex; align-items: center; width: 100%; min-width: 0; }
+  input::-webkit-date-and-time-value { text-align: left; margin: 0; }
   button { @apply cursor-pointer disabled:cursor-default; -webkit-tap-highlight-color: transparent; }
   :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 3px; }
   .app :focus-visible { outline-color: var(--color-glow); }

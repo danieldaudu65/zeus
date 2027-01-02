@@ -23,6 +23,7 @@ const { auth, adminOnly } = require('./middlewave/auth');
 const connect = require('./utils/connect');
 const rateLimit = require('./middlewave/rateLimit');
 const { remind } = require('./utils/reminders');
+const Setting = require('./models/setting');
 
 const app = express();
 // How many servers stand between the visitor and this one. Behind Next on Vercel and then Render, use 2.
@@ -53,6 +54,8 @@ app.use('/public', require('./route_public/packages'));
 // Called by a timer on the hosting. It needs no password: it only sends reminders that are due, and each one once.
 app.get('/reminders', rateLimit({ max: 30, windowMinutes: 15 }), async (req, res) => {
     await remind();
+    // Shown to admins, so they can see that the timer is working
+    await Setting.updateOne({ key: 'reminders_ran' }, { value: new Date() }, { upsert: true });
     res.json({ success: true });
 });
 app.use('/push', require('./route_push/push'));
@@ -62,6 +65,7 @@ app.use('/admin_members', auth, adminOnly, require('./route_admin/members'));
 app.use('/admin_groups', auth, adminOnly, require('./route_admin/groups'));
 app.use('/admin_requests', auth, adminOnly, require('./route_admin/requests'));
 app.use('/admin_record', auth, adminOnly, require('./route_admin/record'));
+app.use('/admin_messages', auth, adminOnly, require('./route_admin/messages'));
 app.use('/admin_payments', auth, adminOnly, require('./route_admin/payments'));
 
 app.use((req, res) => res.status(404).json({ success: false, message: 'Not found.' }));

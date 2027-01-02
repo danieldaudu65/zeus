@@ -8,17 +8,20 @@ const { loadGroup } = require('./groupView');
 const { Problem, naira } = require('./helpers');
 const ajor = require('./ajor');
 const { transact } = require('./push');
+const { rankChanged } = require('./rank');
 
 /*
  * Every change to money goes through here, inside one database transaction,
  * so a payment and its ledger entries are saved together or not at all.
  */
 async function withGroup(groupId, work) {
-    return transact(async (session) => {
+    const done = await transact(async (session) => {
         const locked = await Group.findByIdAndUpdate(groupId, { $inc: { rev: 1 } }, { session });
         if (!locked) throw new Problem('Ajor not found.', 404);
         return work(await loadGroup(groupId, session), session);
     });
+    rankChanged();
+    return done;
 }
 
 const log = (session, by, action, group, details) => Audit.create([{ by: by._id, action, group, details }], { session });
@@ -220,6 +223,7 @@ async function assignIn({ group, rows }, session, admin, slotNumber, user) {
     }
     await Slot.updateOne({ _id: slot._id }, change, { session });
     if (user) await notify(session, [user], `You have slot ${slot.number} in ${group.name}. Cash-out date: ${ajor.niceDate(slot.date)}.`);
+    if (old) await notify(session, [old], `Slot ${slot.number} in ${group.name} is no longer yours. Talk to an admin if you have a question.`);
     await log(session, admin, 'slot.assign', group._id, { slot: slotNumber, from: old?._id, to: user?._id });
 }
 const assignSlot = (groupId, admin, slotNumber, user) => withGroup(groupId, (view, session) => assignIn(view, session, admin, slotNumber, user));

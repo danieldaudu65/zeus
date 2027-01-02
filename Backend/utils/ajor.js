@@ -69,12 +69,13 @@ function slotStanding(g, entries) {
  * cash-out: it settles the round, so later rounds count again, but it is never "on time".
  * dueDates[i] is the date of round i+1.
  * Only rounds that are finished (paid, or past the deadline) are returned.
+ * Before an ajor starts, round 1 counts once it is paid in full, but nobody can be late yet.
  */
 function roundResults(g, payments, dueDates, fromRound = 1, now = new Date()) {
     const due = roundDue(g);
     const sorted = [...payments].sort((a, b) => new Date(a.transferredAt) - new Date(b.transferredAt));
     const results = [];
-    for (let round = fromRound; round <= g.currentRound; round++) {
+    for (let round = fromRound; round <= countedRound(g); round++) {
         const need = due * (round - fromRound + 1);
         const limit = deadline(dueDates[round - 1]);
         let sum = 0;
@@ -84,10 +85,11 @@ function roundResults(g, payments, dueDates, fromRound = 1, now = new Date()) {
             sum += p.amountKobo;
             if (sum >= need) { settled = true; if (!p.deducted) paidAt = new Date(p.transferredAt); break; }
         }
-        if (!settled && now <= limit) continue;
+        if (!settled && (now <= limit || g.currentRound < 1)) continue;
         const lead = paidAt ? limit - paidAt : null;
         results.push({
             round,
+            date: dueDates[round - 1],
             onTime: lead !== null && lead >= 0,
             early: lead !== null && lead >= DAY,
             justLate: lead !== null && lead < 0 && lead >= -DAY,
@@ -95,6 +97,21 @@ function roundResults(g, payments, dueDates, fromRound = 1, now = new Date()) {
         });
     }
     return results;
+}
+
+// The last round that can earn points. Money for later rounds waits for its turn, so paying far ahead buys nothing extra.
+const countedRound = (g) => Math.max(1, g.currentRound);
+
+/*
+ * Points so far for the round being paid now: its 10 points build up with each payment,
+ * so a 10-day round earns 1 point a day. Once the round is paid in full or closes, roundResults takes over.
+ */
+function roundProgress(g, payments, dueDates, fromRound = 1, now = new Date()) {
+    const round = countedRound(g);
+    if (fromRound > round || roundResults(g, payments, dueDates, fromRound, now).some((r) => r.round === round)) return 0;
+    const before = roundDue(g) * (round - fromRound);
+    const paid = payments.reduce((s, p) => s + p.amountKobo, 0) - before;
+    return (10 * Math.max(0, Math.floor(paid / g.contributionKobo))) / g.paymentsPerRound;
 }
 
 // Points reward consistency, never the amount paid.
@@ -118,6 +135,44 @@ function score(results, slotsCount) {
     if (perfect) points += 30;
     const daysEarly = results.length ? results.reduce((s, r) => s + r.daysEarly, 0) / results.length : 0;
     return { points, streak, best, perfect, daysEarly };
+}
+
+/*
+ * One leaderboard for everyone. parts: one for each slot someone holds, as
+ * { id, name, canWin, ajor, slotsCount, results, progress }.
+ * Points from every ajor add up. Two slots in the same ajor are averaged, so buying
+ * more slots in an ajor never earns more.
+ */
+function rankPeople(parts) {
+    const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+    const people = new Map();
+    for (const p of parts) {
+        const person = people.get(p.id) || { id: p.id, name: p.name, icon: p.icon, canWin: p.canWin, ajors: new Map() };
+        person.ajors.set(p.ajor, [...(person.ajors.get(p.ajor) || []), p]);
+        people.set(p.id, person);
+    }
+    const board = [...people.values()].map(({ ajors, ...person }) => {
+        const slots = [...ajors.values()];
+        const points = slots.reduce((sum, own) => sum + avg(own.map((p) => score(p.results, p.slotsCount).points + (p.progress || 0))), 0);
+        // A round counts as on time only if every slot they hold in that ajor was on time
+        const rounds = slots.flatMap((own) => {
+            const seen = new Map();
+            for (const r of own.flatMap((p) => p.results)) seen.set(r.round, { date: r.date, onTime: r.onTime && (seen.get(r.round)?.onTime ?? true) });
+            return [...seen.values()];
+        }).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : b.onTime - a.onTime));
+        const missed = rounds.map((r) => r.onTime).lastIndexOf(false);
+        let run = 0;
+        const best = rounds.reduce((most, r) => Math.max(most, run = r.onTime ? run + 1 : 0), 0);
+        return { ...person, points: Math.round(points * 10) / 10, rounds: rounds.length, onTime: rounds.filter((r) => r.onTime).length, best,
+            early: slots.flat().some((p) => p.results.some((r) => r.early)), perfect: slots.flat().some((p) => score(p.results, p.slotsCount).perfect),
+            streak: rounds.length - 1 - missed, daysEarly: avg(slots.flat().flatMap((p) => p.results.map((r) => r.daysEarly))) };
+    }).sort((a, b) => b.points - a.points || b.daysEarly - a.daysEarly || a.name.localeCompare(b.name));
+    // Equal points and equal earliness share a place
+    board.forEach((p, i) => {
+        const prev = board[i - 1];
+        p.place = prev && prev.points === p.points && prev.daysEarly === p.daysEarly ? prev.place : i + 1;
+    });
+    return board;
 }
 
 // Reminders only go out from 8 AM to 9 PM in Lagos
@@ -173,5 +228,5 @@ function rosterText(g, rows, today = lagosToday()) {
 
 module.exports = {
     roundDue, potPerRound, marginPerRound, deadline, lagosToday, addDays, cashOutDate,
-    slotStanding, roundResults, score, reminderHours, reminderStage, firstSlotFor, rosterMark, rosterText, niceDate,
+    slotStanding, roundResults, roundProgress, score, rankPeople, reminderHours, reminderStage, firstSlotFor, rosterMark, rosterText, niceDate,
 };

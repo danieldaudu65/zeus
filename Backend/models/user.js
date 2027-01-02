@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema({
     active: { type: Boolean, default: true },
     noApp: { type: Boolean, default: false }, // admins add this person's payments. Cleared when they set a PIN
 
+    icon: { type: String, maxlength: 20 }, // the profile picture they chose, by name
+
     // PIN is empty until the member opens the app with their one-time setup code
     pinHash: { type: String, select: false },
     setupCodeHash: { type: String, select: false },

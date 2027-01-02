@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, messageOf, useLoad } from '@/lib/api'
 import { Button, CopyButton, Field, Notice } from '@/components/ui'
@@ -19,6 +19,13 @@ export default function Pay({ g, account, done }: { g: MemberGroup; account: Hom
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [openedAt, setOpenedAt] = useState(lagosNow) // people come back from their bank app, so the time starts from then
+  const receipt = useRef<HTMLDivElement>(null)
+  function toggle() {
+    if (!open) { setOpenedAt(lagosNow()); setTimeout(() => receipt.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 320) }
+    setOpen(!open)
+  }
   const parts = g.mySlots.map((s) => ({ slot: s.id, amount: Number(amounts[s.id]) || 0 })).filter((p) => p.amount > 0)
   const totalKobo = parts.reduce((s, p) => s + Math.round(p.amount * 100), 0)
 
@@ -34,7 +41,7 @@ export default function Pay({ g, account, done }: { g: MemberGroup; account: Hom
     setError('')
     try {
       await api('/member/payments', 'POST', form)
-      setSent(true)
+      setSent(true); setOpen(false)
       await Promise.all([history.reload(), done()])
     } catch (err) { setError(messageOf(err)) }
     setBusy(false)
@@ -53,7 +60,7 @@ export default function Pay({ g, account, done }: { g: MemberGroup; account: Hom
         <>
           <h1 className="text-3xl">Pay for {g.name}</h1>
           <section className="flex flex-col gap-3 rounded-3xl bg-white p-6 text-forest">
-            <p>1. Transfer {totalKobo ? <strong className="font-extrabold">{naira(totalKobo)}</strong> : 'your payment'} to</p>
+            <p>Transfer {totalKobo ? <strong className="font-extrabold">{naira(totalKobo)}</strong> : 'your payment'} to</p>
             {account.number ? (
               <>
                 <p><span className="block text-3xl font-extrabold tracking-tight">{account.number}</span>{account.bank}, {account.name}</p>
@@ -61,21 +68,30 @@ export default function Pay({ g, account, done }: { g: MemberGroup; account: Hom
               </>
             ) : <p className="font-bold">Ask an admin for the account number.</p>}
           </section>
-          <form onSubmit={submit} className="flex flex-col gap-4 rounded-3xl bg-white p-6 text-forest">
-            <p>2. Send your receipt</p>
-            {g.mySlots.map((s) => (
-              <label key={s.id} className="block text-base font-bold">{g.mySlots.length > 1 ? `Amount for slot ${s.number} (₦)` : 'Amount sent (₦)'}
-                <input type="number" min="0" step="0.01" inputMode="decimal" value={amounts[s.id]} onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} className="mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] px-4 text-[1.0625rem]" />
-              </label>
-            ))}
-            <Field name="time" label="When did you send it?" type="datetime-local" value={lagosNow()} />
-            <Field name="reference" label="Transfer reference" optional maxLength={80} />
-            <label className="block text-base font-bold">Receipt (photo or PDF)
-              <input name="receipt" type="file" accept="image/*,application/pdf" required className="mt-1.5 block w-full rounded-xl border-2 border-dashed border-[#6fa583] p-3 font-medium file:mr-3 file:rounded-lg file:border-0 file:bg-mist file:px-3 file:py-2 file:font-bold file:text-forest" />
-            </label>
-            <Notice>{error}</Notice>
-            <Button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send receipt'}</Button>
-          </form>
+          <div ref={receipt} className="scroll-mt-2 overflow-hidden rounded-3xl bg-white text-forest">
+            <button type="button" aria-expanded={open} aria-controls="receipt-form" onClick={toggle} className="flex min-h-[72px] w-full items-center justify-between gap-4 px-6 py-4 text-left">
+              <span><strong className="block text-xl leading-tight font-extrabold">I have paid</strong>Send your receipt</span>
+              <span aria-hidden="true" className={`grid size-10 flex-none place-items-center rounded-xl transition duration-300 ${open ? 'rotate-180 bg-forest text-white' : 'bg-go text-deep'}`}>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 9 7 7 7-7" /></svg>
+              </span>
+            </button>
+            <div id="receipt-form" className="fold" data-open={open} inert={!open}><div>
+              <form onSubmit={submit} className="flex flex-col gap-4 px-6 pt-1 pb-6">
+                {g.mySlots.map((s) => (
+                  <label key={s.id} className="block text-base font-bold">{g.mySlots.length > 1 ? `Amount for slot ${s.number} (₦)` : 'Amount sent (₦)'}
+                    <input type="number" min="0" step="0.01" inputMode="decimal" value={amounts[s.id]} onChange={(e) => setAmounts({ ...amounts, [s.id]: e.target.value })} className="mt-1.5 block h-13 w-full rounded-xl border-2 border-[#6fa583] px-4 text-[1.0625rem]" />
+                  </label>
+                ))}
+                <Field key={openedAt} name="time" label="When did you send it?" type="datetime-local" value={lagosNow()} />
+                <Field name="reference" label="Transfer reference" optional maxLength={80} />
+                <label className="block text-base font-bold">Receipt (photo or PDF)
+                  <input name="receipt" type="file" accept="image/*,application/pdf" required className="mt-1.5 block w-full rounded-xl border-2 border-dashed border-[#6fa583] p-3 font-medium file:mr-3 file:rounded-lg file:border-0 file:bg-mist file:px-3 file:py-2 file:font-bold file:text-forest" />
+                </label>
+                <Notice>{error}</Notice>
+                <Button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Send receipt'}</Button>
+              </form>
+            </div></div>
+          </div>
         </>
       )}
       <section>

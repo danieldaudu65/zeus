@@ -2,11 +2,14 @@
 
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Avatar from '@/components/Avatar'
+import Guide from '@/components/Guide'
 import HomeTab from '@/components/HomeTab'
 import JoinTab from '@/components/JoinTab'
 import type { JoinData } from '@/components/JoinTab'
 import Pay from '@/components/Pay'
 import Picker from '@/components/Picker'
+import Profile from '@/components/Profile'
 import RoleSwitch, { homeFor } from '@/components/RoleSwitch'
 import Stage from '@/components/Stage'
 import type { StageApi, StageSlot } from '@/components/Stage'
@@ -25,9 +28,9 @@ const tabs = {
   pay: ['Pay', 'M18 9V5H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V7M16.5 14.500h.01'],
   rank: ['Rank', 'M7 4h10v6a5 5 0 0 1-10 0zM7 6H4v1.500A3.5 3.5 0 0 0 7.5 11M17 6h3v1.500a3.5 3.5 0 0 1-3.5 3.500M12 15v5M8 20h8'],
 } as const
-type Tab = keyof typeof tabs | 'alerts'
+type Tab = keyof typeof tabs | 'alerts' | 'profile' | 'guide'
 const order = Object.keys(tabs) as (keyof typeof tabs)[]
-const height = { home: 25, slots: 43, join: 33, pay: 0, rank: 36, alerts: 0, party: 52 }
+const height = { home: 0, slots: 43, join: 33, pay: 0, rank: 36, alerts: 0, profile: 0, guide: 0, party: 52 }
 
 // Remembers small things on this phone, such as a celebration that was already shown
 const memory = {
@@ -38,7 +41,7 @@ const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { 
 const roundsPaid = (g?: MemberGroup) => (g && g.currentRound ? g.currentRound - (g.mySlots.every((s) => s.status === 'paid') ? 0 : 1) : 0)
 
 export default function MemberApp() {
-  const { user, signOut } = useSession()
+  const { user } = useSession()
   const isAdmin = !!user && user.role !== 'member'
   const { data, error, reload } = useLoad<Home>('/member/home')
   const join = useLoad<JoinData>('/member/join')
@@ -65,8 +68,8 @@ export default function MemberApp() {
     if (user && homeFor(user) === '/admin' && new URLSearchParams(window.location.search).has('open')) router.replace('/admin')
   }, [user, router])
 
-  // A notification about a new ajor opens the Join screen
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('tab') === 'join') setTab('join') }, [])
+  // A notification about a new ajor opens the Join screen, and a message opens Alerts
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get('tab'); if (t === 'join' || t === 'alerts') setTab(t) }, [])
 
   // Look for news every 20 seconds while the app is open
   const reloadJoin = join.reload
@@ -136,11 +139,12 @@ export default function MemberApp() {
   const slots: StageSlot[] = showJoin && !party
     ? joining ? Array.from({ length: joining.slotsCount }, (_, i) => i + 1).map((n) => ({ n, mine: waiting?.slotNumber === n, open: joining.joinSlots.includes(n) && waiting?.slotNumber !== n, empty: joining.openSlots.includes(n) && waiting?.slotNumber !== n })) : []
     : (group?.slots ?? []).map((s) => ({ n: s.number, mine: s.mine, empty: s.name === 'Open' && group!.status === 'filling', paid: s.status === 'paid' }))
-  const top = group?.rank.top.filter((p) => p.points > 0) ?? []
-  const colors = [top[1], top[0], top[2]].map((p, i) => (p && p.name === user?.name ? '#d8ff5e' : ['#a9efbf', '#35d46a', '#ffffff'][i]))
+  const rank = data?.rank ?? group?.rank
+  const top = rank?.top.filter((p) => p.points > 0) ?? []
+  const colors = [top[1], top[0], top[2]].map((p, i) => (p && (p.mine ?? p.name === user?.name) ? '#d8ff5e' : ['#a9efbf', '#35d46a', '#ffffff'][i]))
   const view = party ? 'circle' : tab === 'rank' ? 'podium' : tab === 'home' && group ? 'purse' : 'circle'
   const tall = party ? height.party : tab === 'home' && !group ? 45 : height[tab]
-  const at = tab === 'alerts' ? -1 : order.indexOf(tab)
+  const at = order.indexOf(tab as keyof typeof tabs) // -1 for screens that are not in the bar
 
   return (
     <div className="app h-dvh overflow-hidden bg-deep text-white select-none">
@@ -157,10 +161,13 @@ export default function MemberApp() {
               <RoleSwitch on="member" />
             </div>
           ) : <Logo />}
+          <div className="flex items-center gap-1">
           <button onClick={() => go('alerts')} aria-label={`Alerts${data?.unread && !seenAlerts ? `, ${data.unread} new` : ''}`} className="relative grid size-12 place-items-center rounded-2xl">
             <Icon d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4" size={24} />
             {!!data?.unread && !seenAlerts && <span className="absolute top-1 right-0.5 min-w-5 rounded-full bg-glow px-1 text-center text-[13px] leading-5 font-extrabold text-deep">{data.unread}</span>}
           </button>
+          <button onClick={() => go('profile')} aria-label="My profile" aria-current={tab === 'profile' ? 'page' : undefined} className="grid size-12 place-items-center transition-transform active:scale-90"><Avatar icon={user?.icon} name={user?.name ?? ''} size={38} /></button>
+          </div>
         </header>
         <Stage view={view} slots={slots} coins={Math.max(4, roundsPaid(group) * 4)} podium={colors} onTap={tapMember} api={stage} onReady={() => setStageReady(true)}
           className="flex-none transition-[height] duration-500 ease-[cubic-bezier(.3,1.2,.4,1)]" height={tall}>
@@ -177,23 +184,21 @@ export default function MemberApp() {
             <>
               <PushSetting />
               <Alerts />
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button look="line" onClick={signOut}>Sign out</Button>
-              </div>
             </>
+          ) : tab === 'profile' ? <Profile go={go} changed={refresh} /> : tab === 'guide' ? (
+            <div className="rise flex flex-col gap-5"><div><h1 className="text-3xl">How Zeus works</h1><p className="text-soft">Tap a topic to see the steps.</p></div><Guide go={go} /></div>
           ) : tab === 'join' ? (
             join.data ? <JoinTab data={join.data} group={joining} choose={(id) => { setJoinId(id); setSlot(0) }} slot={slot} pick={pickSlot} asked={asked} /> : <Loading error={join.error} retry={join.reload} />
-          ) : !data ? <Loading error={error} retry={reload} /> : !group ? (
-            <div className="rise flex flex-col gap-4"><h1 className="text-[2.125rem] leading-tight font-black">Welcome, {user?.name}</h1><p className="text-soft">You don&apos;t have a slot yet. Pick an ajor and ask for one.</p><Button onClick={() => go('join')}>Join an ajor</Button></div>
+          ) : !data ? <Loading error={error} retry={reload} /> : tab === 'rank' ? <Rank rank={rank} /> : !group ? (
+            <div className="rise flex flex-col gap-4"><h1 className="text-[2.125rem] leading-tight font-black">Welcome, {user?.name}</h1><p className="text-soft">You don&apos;t have a slot yet. Pick an ajor and ask for one.</p><Button onClick={() => go('join')}>Join an ajor</Button><Button look="line" onClick={() => go('guide')}>How Zeus works</Button></div>
           ) : (
             <>
-              {data.groups.length > 1 && (
+              {tab !== 'home' && data.groups.length > 1 && (
                 <div className="mb-4"><Picker dark hideLabel label="Choose an ajor" value={group.id} onChange={setChosen} options={data.groups.map((g) => ({ value: g.id, label: g.name }))} /></div>
               )}
-              {tab === 'home' && <HomeTab g={group} pay={() => go('pay')} />}
+              {tab === 'home' && <HomeTab name={user?.name ?? ''} groups={data.groups} rank={rank} latest={data.unread && !seenAlerts ? data.latest : null} openAjors={join.data?.groups.length ?? 0} pay={(id) => { setChosen(id); go('pay') }} see={(id) => { setChosen(id); go('slots'); const mine = data.groups.find((g) => g.id === id)?.mySlots[0].number; if (mine) stage.current?.face(mine) }} go={go} />}
               {tab === 'slots' && <Slots g={group} pick={(n) => { scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }); tapMember(n) }} />}
               {tab === 'pay' && <Pay key={group.id} g={group} account={data.account} done={refresh} />}
-              {tab === 'rank' && <Rank g={group} />}
             </>
           )}
         </main>

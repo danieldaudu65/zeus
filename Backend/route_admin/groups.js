@@ -7,7 +7,7 @@ const money = require('../utils/money');
 const { readPlan, createGroup, editGroup } = require('../utils/groupPlan');
 const { addPeople } = require('../utils/joining');
 const { announce } = require('../utils/announce');
-const { loadGroup, groupInfo, leaderboard } = require('../utils/groupView');
+const { loadGroup, groupInfo } = require('../utils/groupView');
 const { Problem, toKobo, cleanDate, cleanId, needText } = require('../utils/helpers');
 
 const slotNo = (req) => Number(req.params.number);
@@ -38,7 +38,7 @@ router.get('/:id', async (req, res) => {
         })),
         cashOut: view.group.status === 'active' ? money.cashOutCheck(view) : null,
         roster: view.group.currentRound ? ajor.rosterText(view.group, view.rows) : '',
-        board: await leaderboard(view),
+        board: [], // pages opened before the one leaderboard expect this
         payments: payments.map((p) => ({ id: p._id, name: p.user?.name, amountKobo: p.amountKobo, status: p.status, at: p.transferredAt, receipt: p.receipt })),
     });
 });

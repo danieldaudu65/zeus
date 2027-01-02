@@ -125,7 +125,7 @@ export default function Site() {
 
         <section className="bg-forest pt-16 text-white">
           <div className={`${wrap} grid items-end gap-10 md:grid-cols-2`}>
-            <Reveal from="left" className="flex flex-col gap-4 md:pb-16"><h2 className={big}>Pay on time and climb to the top</h2><p className="text-xl">You earn points for paying on time, never for paying more. See your streak and your place in your ajor.</p></Reveal>
+            <Reveal from="left" className="flex flex-col gap-4 md:pb-16"><h2 className={big}>Pay on time and climb to the top</h2><p className="text-xl">You earn points for paying on time, never for paying more. See your streak and your place on one leaderboard for everyone in Zeus.</p></Reveal>
             <Stage lazy view="podium" slots={full} touch="pan-y" onTap={() => {}} className="h-[300px] sm:h-[380px]" />
           </div>
         </section>
@@ -159,7 +159,7 @@ export default function Site() {
       <footer className="bg-deep pt-14 pb-[calc(56px+env(safe-area-inset-bottom))] text-white">
         <div data-in-each="up" className={`${wrap} grid gap-10 md:grid-cols-[1.7fr_1fr_1fr]`}>
           <div className="flex flex-col items-start gap-5"><Logo size={38} /><p className="text-[1.875rem] leading-tight font-black tracking-tight">Plan ahead. Choose wisely. Be ready.</p></div>
-          <nav aria-label="Pages" className="flex flex-col items-start font-bold"><a href="#plan" className="py-2">Try a slot</a><a href="#app" className="py-2">The app</a><a href="#rules" className="py-2">Rules</a><a href="#questions" className="py-2">Questions</a></nav>
+          <nav aria-label="Pages" className="flex flex-col items-start font-bold"><a href="#plan" className="py-2">Try a slot</a><a href="#app" className="py-2">The app</a><a href="#rules" className="py-2">Rules</a><a href="#questions" className="py-2">Questions</a><Link href="/guide" className="py-2">How to use Zeus</Link></nav>
           <nav aria-label="Get started" className="flex flex-col items-start font-bold"><a href="#join" className="py-2">Join an ajor</a><Link href="/sign-in" className="py-2">Sign in</Link><a href={`https://wa.me/${whatsapp}`} className="py-2">WhatsApp an admin</a></nav>
         </div>
       </footer>

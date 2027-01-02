@@ -110,7 +110,8 @@ test('a whole ajor', { skip: !uri && 'Set TEST_MONGODB_URI to run this' }, async
     assert.equal(view.cashOut.payKobo, 900000);
     const out = { expectedKobo: 900000, reference: 'OUT1' };
     assert.equal((await boss.post(`${url}/cash-out`, out)).status, 200);
-    const points = (await boss.get(url)).board;
+    const points = (await boss.get('/admin_members/rank')).board;
+    assert.ok(points.length > 0);
 
     // Recorded by mistake: undo it, then record it again. Money, record and rank all follow.
     assert.equal((await boss.get('/admin_record')).record.paidOutKobo, 900000);
@@ -127,7 +128,12 @@ test('a whole ajor', { skip: !uri && 'Set TEST_MONGODB_URI to run this' }, async
     assert.equal((await boss.post(`${url}/cash-out`, out)).status, 409);
     assert.equal((await boss.get('/admin_record')).record.cashOuts, 1);
     assert.equal((await adaApp.get('/member/home')).groups[0].mySlots[0].sentKobo, 900000);
-    assert.deepEqual((await boss.get(url)).board, points);
+    assert.deepEqual((await boss.get('/admin_members/rank')).board, points);
+    assert.equal((await adaApp.get('/admin_members/rank')).status, 403);
+    const seen = (await adaApp.get('/member/home')).rank;
+    assert.equal(seen.people, points.length);
+    assert.equal(seen.top.find((p) => p.mine).name, 'Ada');
+    assert.doesNotMatch(JSON.stringify(seen), /234800/, 'names only');
     assert.equal((await boss.post(`${url}/next-round`)).status, 200);
     view = await boss.get(url);
     assert.equal(view.slots[0].owed, 550000);
@@ -172,6 +178,53 @@ test('a whole ajor', { skip: !uri && 'Set TEST_MONGODB_URI to run this' }, async
     const dayo = client();
     assert.equal((await dayo.post('/auth/setup', { phone: '08000000011', code: invite.code, pin: '739157' })).status, 200);
     assert.deepEqual((await dayo.get('/member/home')).groups[0].mySlots.map((s) => s.number), [1, 4], 'their ajor is there when they sign in');
+
+    // Messages, and who is told about what
+    const news = async (app) => (await app.get('/member/notifications')).items.map((i) => i.text);
+    const told = await news(boss);
+    for (const want of [/^Ada has signed up\.$/, /^Dayo has signed up\.$/, /^Ada sent a ₦5,500 receipt for Test\./]) assert.ok(told.some((x) => want.test(x)), String(want));
+    assert.equal(told.filter((x) => x.startsWith('Ada sent')).length, 3, 'one for each receipt that was accepted');
+    assert.ok((await news(adaApp)).includes('You are verified. You can cash out when it is your turn.'));
+    assert.equal((await adaApp.get('/admin_messages')).status, 403);
+    assert.equal((await adaApp.post('/admin_messages', { to: 'all', text: 'Hi' })).status, 403);
+    const desk = await boss.get('/admin_messages');
+    assert.ok(desk.remindersRan, 'the timer was seen');
+    const choice = (label) => desk.choices.find((c) => c.label === label);
+    assert.equal(choice('Everyone').people, 3, 'Bola does not use the app');
+    assert.deepEqual([choice('Test').people, choice('Test').notJoined], [1, 1]);
+    assert.equal(choice('People who still have to pay').people, 1);
+    assert.equal(choice('Bola'), undefined);
+    assert.equal((await boss.post('/admin_messages', { to: 'all', text: ' ' })).status, 400);
+    assert.equal((await boss.post('/admin_messages', { to: 'nobody', text: 'Hi' })).status, 400);
+    assert.equal((await boss.post('/admin_messages', { to: choice('Old list').to, text: 'We start soon' })).people, 2);
+    assert.equal((await boss.post('/admin_messages', { to: choice('Old list').to, text: 'We start soon' })).status, 409, 'not twice by mistake');
+    assert.equal((await boss.post('/admin_messages', { to: choice('Dayo').to, text: 'Only you' })).people, 1);
+    assert.deepEqual((await news(dayo)).slice(0, 2), ['Only you', 'Old list: We start soon']);
+    assert.equal((await news(adaApp)).includes('Only you'), false);
+    assert.equal((await boss.get('/admin_messages')).sent.length, 2);
+    assert.equal((await client().post('/public/join', { group: old.id, slotNumber: 3, name: 'Gbenga', phone: '08000000015' })).status, 201);
+    assert.match((await news(boss))[0], /^Gbenga wants slot 3 in Old list/);
+    // Paying ahead counts before the ajor starts: 1 point for each day paid
+    const place = async () => (await boss.get('/admin_members/rank')).board.find((p) => p.name === 'Dayo');
+    assert.equal((await place()).points, 0);
+    await boss.post('/admin_payments', { group: old.id, slotNumber: 1, amount: 1650, transferredAt: '2026-01-01T10:00:00+01:00' });
+    await boss.post('/admin_payments', { group: old.id, slotNumber: 4, amount: 1650, transferredAt: '2026-01-01T11:00:00+01:00', sure: true });
+    assert.equal((await place()).points, 3, 'two slots in one ajor are averaged');
+    await boss.put(`/admin_groups/${old.id}/slots/2`, { userId: '' });
+    assert.match((await news(adaApp))[0], /^Slot 2 in Old list is no longer yours/);
+
+    // Profile: their own record, badges, and an icon that shows on the leaderboard
+    const record = await adaApp.get('/member/profile');
+    const won = (r) => r.badges.filter((x) => x.won).map((x) => x.key);
+    assert.deepEqual([record.facts.ajors, record.facts.payments, record.facts.paidKobo, record.facts.cashOuts, record.facts.collectedKobo], [1, 1, 550000, 1, 900000]);
+    assert.deepEqual(won(record), ['first', 'cashout']);
+    assert.equal((await adaApp.put('/member/icon', { icon: 'cat' })).status, 200);
+    assert.equal((await adaApp.get('/auth/me')).user.icon, 'cat');
+    assert.equal((await adaApp.get('/member/home')).rank.top.find((p) => p.mine).icon, 'cat');
+    assert.equal((await adaApp.put('/member/icon', { icon: 'rocket' })).status, 403, 'not won yet');
+    assert.equal((await adaApp.put('/member/icon', { icon: '<svg>' })).status, 400);
+    assert.equal((await adaApp.put('/member/icon', { icon: 'coins' })).status, 200, 'won with a cash-out');
+    assert.equal((await adaApp.put('/member/icon', { icon: '' })).status, 200);
 
     // Removing a member: not while they hold a slot, and they can come back
     assert.equal((await boss.post(`/admin_members/${ada.member.id}/remove`)).status, 409);

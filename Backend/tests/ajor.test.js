@@ -91,6 +91,19 @@ test('a missed round resets the streak but keeps points', () => {
     assert.equal(s.streak, 1);
 });
 
+test('the leaderboard adds up every ajor, but not extra slots in one', () => {
+    const r = (round, date, onTime = true) => ({ round, date, onTime, early: false, daysEarly: 0 });
+    const part = (id, ajor, results) => ({ id, name: id, canWin: true, ajor, slotsCount: 10, results });
+    const one = [r(1, '2027-01-14'), r(2, '2027-01-24')];
+    const board = a.rankPeople([
+        part('Ada', 'A', one), part('Ada', 'B', [r(1, '2027-01-19')]), // two ajors
+        part('Bola', 'A', one), part('Bola', 'A', one), // two slots in one ajor
+        part('Chidi', 'A', one),
+        part('Efe', 'A', [r(1, '2027-01-14')]), part('Efe', 'B', [r(1, '2027-01-19', false)]), // late in the newer one
+    ]);
+    assert.deepEqual(board.map((p) => [p.name, p.points, p.streak, p.place]), [['Ada', 30, 3, 1], ['Bola', 20, 2, 2], ['Chidi', 20, 2, 2], ['Efe', 10, 0, 4]]);
+});
+
 test('reminders go out at the right times', () => {
     const at = (t) => a.reminderStage('2027-01-10', new Date(`${t}:00+01:00`));
     assert.equal(at('2027-01-08T12:00'), null);
@@ -113,4 +126,23 @@ test('new people start at slot 7, proven members at slot 4', () => {
     assert.equal(a.firstSlotFor(10, false), 7);
     assert.equal(a.firstSlotFor(12, true), 4);
     assert.equal(a.firstSlotFor(5, false), 1);
+});
+
+test('points build up while a round is being paid', () => {
+    const g = { contributionKobo: 55000, paymentsPerRound: 10, slotsCount: 10, currentRound: 0 };
+    const dates = ['2027-01-14', '2027-01-24', '2027-02-03'];
+    const pay = (naira) => [{ amountKobo: naira * 100, transferredAt: '2027-01-02T10:00:00+01:00' }];
+    const now = new Date('2027-01-02T12:00:00+01:00');
+    const points = (group, paid, from = 1, at = now) => a.score(a.roundResults(group, paid, dates, from, at), 10).points + a.roundProgress(group, paid, dates, from, at);
+    assert.equal(points(g, []), 0);
+    assert.equal(points(g, pay(550)), 1);
+    assert.equal(points(g, pay(2000)), 3, 'only whole payments count');
+    assert.equal(points(g, pay(5500)), 13, 'a full round, early');
+    assert.equal(points(g, pay(55000)), 13, 'paying everything at once earns no more');
+    assert.equal(points(g, [], 1, new Date('2027-02-01')), 0, 'nobody is late before the start');
+    const second = { ...g, currentRound: 2 };
+    assert.equal(points(second, pay(6050)), 14, 'round 1 done, one payment into round 2');
+    assert.equal(points(second, pay(3300)), 0, 'old debt comes first');
+    assert.equal(points({ ...g, currentRound: 1 }, pay(3300), 1, new Date('2027-01-20')), 0, 'the round closed unpaid');
+    assert.equal(points({ ...g, paymentsPerRound: 1 }, pay(550)), 13, 'a monthly round is one payment');
 });

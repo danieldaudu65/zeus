@@ -7,6 +7,7 @@ const { withGroup, assignIn, log, notify } = require('./money');
 const { Problem, naira, newSetupCode, cleanPhone, needText } = require('./helpers');
 const { firstSlotFor } = require('./ajor');
 const { transact } = require('./push');
+const { tellAdmins } = require('./tell');
 
 const MAX_WAITING = 3; // per phone number
 
@@ -62,6 +63,7 @@ async function askToJoin({ groupId, slotNumber, name, phone, user = null }) {
         if (err.code === 11000) throw new Problem('You have already asked to join this ajor. An admin will reply soon.', 409);
         throw err;
     }
+    await tellAdmins(`${name} wants slot ${slotNumber} in ${group.name}. Open Today to answer.`, user);
 }
 
 // Gives out the slot. A new person also gets an account and a one-time code.

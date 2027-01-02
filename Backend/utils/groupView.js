@@ -1,7 +1,6 @@
 const Group = require('../models/group');
 const Slot = require('../models/slot');
 const Ledger = require('../models/ledger');
-const Payment = require('../models/payment');
 const { Problem } = require('./helpers');
 const ajor = require('./ajor');
 
@@ -35,40 +34,4 @@ const groupInfo = ({ group, collectedKobo }) => ({
     roundDueKobo: ajor.roundDue(group), potKobo: ajor.potPerRound(group), marginKobo: ajor.marginPerRound(group), collectedKobo,
 });
 
-// Leaderboard for one ajor. Someone with two slots gets the average, not double.
-async function leaderboard({ group, rows }) {
-    if (!group.currentRound) return [];
-    const payments = await Payment.find({ group: group._id, status: 'confirmed' }).lean();
-    const dates = rows.map((r) => r.slot.date);
-    const people = new Map();
-    for (const { slot, entries } of rows) {
-        if (!slot.user) continue;
-        const own = payments.flatMap((p) => p.split
-            .filter((s) => String(s.slot) === String(slot._id) && String(p.user) === String(slot.user._id))
-            .map((s) => ({ amountKobo: s.amountKobo, transferredAt: p.transferredAt })));
-        const undone = new Set(entries.filter((e) => e.undoes).map((e) => String(e.undoes)));
-        for (const e of entries) {
-            if (e.type === 'deduction' && !undone.has(String(e._id)) && String(e.user) === String(slot.user._id)) own.push({ amountKobo: e.amountKobo, transferredAt: e.createdAt, deducted: true });
-        }
-        const result = ajor.score(ajor.roundResults(group, own, dates, slot.fromRound), group.slotsCount);
-        const id = String(slot.user._id);
-        const person = people.get(id) || { id, name: slot.user.name, canWin: slot.user.role === 'member', scores: [] };
-        person.scores.push(result);
-        people.set(id, person);
-    }
-    const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-    const board = [...people.values()].map(({ scores, ...p }) => ({
-        ...p,
-        points: Math.round(avg(scores.map((s) => s.points)) * 10) / 10,
-        streak: Math.min(...scores.map((s) => s.streak)),
-        daysEarly: avg(scores.map((s) => s.daysEarly)),
-    })).sort((a, b) => b.points - a.points || b.daysEarly - a.daysEarly || a.name.localeCompare(b.name));
-    // Equal points and equal earliness share a place
-    board.forEach((p, i) => {
-        const prev = board[i - 1];
-        p.place = prev && prev.points === p.points && prev.daysEarly === p.daysEarly ? prev.place : i + 1;
-    });
-    return board;
-}
-
-module.exports = { loadGroup, groupInfo, leaderboard };
+module.exports = { loadGroup, groupInfo };

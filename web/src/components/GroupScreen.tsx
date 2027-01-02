@@ -171,21 +171,13 @@ export default function Group() {
         </ol>
       </section>
 
-      <div className="grid gap-10 md:grid-cols-2">
-        {data.roster && (
-          <section className="flex flex-col gap-3">
-            <h2 className="text-2xl">Roster for WhatsApp</h2>
-            <pre className="rounded-2xl bg-mist p-4 font-sans text-[0.9375rem] leading-relaxed whitespace-pre-wrap">{data.roster}</pre>
-            <CopyButton text={data.roster} label="Copy roster" />
-          </section>
-        )}
-        {data.board.length > 0 && (
-          <section>
-            <h2 className="mb-2 text-2xl">Rank</h2>
-            <ol>{data.board.map((p) => <li key={p.id} className="flex gap-3 border-b border-[#b5dcc2] py-2.5"><span className="w-7 font-extrabold">{p.place}</span><span className="flex-1">{p.name}{!p.canWin && ' (admin, no gift)'}</span><strong>{p.points}</strong></li>)}</ol>
-          </section>
-        )}
-      </div>
+      {data.roster && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-2xl">Roster for WhatsApp</h2>
+          <pre className="rounded-2xl bg-mist p-4 font-sans text-[0.9375rem] leading-relaxed whitespace-pre-wrap">{data.roster}</pre>
+          <CopyButton text={data.roster} label="Copy roster" />
+        </section>
+      )}
 
       {data.payments.length > 0 && (
         <section>

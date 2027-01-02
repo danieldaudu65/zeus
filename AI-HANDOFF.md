@@ -80,6 +80,9 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `web/src/lib/install.ts`, `components/InstallGate.tsx` | Decides who must install, and shows the steps for Android, iPhone and WhatsApp's browser |
 | `web/public/sw.js` | Offline page and faster opening. Never keeps `/api` data |
 | `web/src/components/JoinSection.tsx` | Packages and the join form, on the website and on `/join` |
+| `Backend/utils/tell.js`, `messages.js`, `web/src/app/admin/messages` | Notifications outside money changes, alerts for admins, and messages an admin writes |
+| `Backend/utils/profile.js`, `web/src/components/Profile.tsx`, `web/src/lib/faces.ts` | A member's own record, badges and profile icon. The server keeps only the icon's name and checks that locked ones were won |
+| `web/src/components/Guide.tsx` | How to use Zeus, in the app and at `/guide`. Update it when a screen changes |
 | `Backend/utils/push.js` | Sends notifications after the money is saved. Its keys are made once and kept in the database (`push_keys`). Never delete them, or every phone stops getting notifications |
 | `Backend/utils/announce.js` | Tells everyone about a new ajor |
 | `Backend/utils/duplicates.js` | Finds payments that look the same |
@@ -133,7 +136,7 @@ MongoDB must support transactions. Atlas does. A local MongoDB must run as a rep
 5. **A payment clears old debt first**, then this round, then late fees, then becomes credit.
 6. **Round 4 is the round in which slot 4 cashes out.** There is no separate round record.
 7. **The deadline is 6 PM Lagos time** on cash-out day. On-time is judged by when the money was sent, not when an admin confirmed it.
-8. **Points reward paying on time, never paying more.** Someone with two slots gets the average.
+8. **Points reward paying on time, never paying more.** There is one leaderboard for everyone (`Backend/utils/rank.js`): points from every ajor add up, but two slots in the same ajor are averaged. The 10 points of a round build up with each payment, from before the ajor starts, but money for later rounds earns nothing until that round opens.
 9. **Members never see what others owe.** They see names and paid, part paid or not yet.
 10. **A receipt image is not proof.** An admin checks the bank first.
 11. **Don't store NINs, IDs or home addresses.** Store only that a member is verified, by whom and when.

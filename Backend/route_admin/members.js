@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { leaderboard } = require('../utils/rank');
 const User = require('../models/user');
 const PushDevice = require('../models/pushDevice');
 const Audit = require('../models/audit');
@@ -6,6 +7,7 @@ const Slot = require('../models/slot');
 const Payment = require('../models/payment');
 const JoinRequest = require('../models/joinRequest');
 const { transact } = require('../utils/push');
+const { tell } = require('../utils/tell');
 const { Problem, cleanPhone, cleanId, needText, newSetupCode, publicUser } = require('../utils/helpers');
 
 const log = (req, action, user, details) => Audit.create({ by: req.user._id, action, details: { user: user._id, ...details } });
@@ -21,6 +23,11 @@ router.get('/', async (req, res) => {
     const users = await User.find({ active: true }).select('+pinHash').sort('name');
     const withAlerts = new Set((await PushDevice.distinct('user')).map(String));
     res.json({ success: true, members: users.map((u) => ({ ...publicUser(u), joined: !!u.pinHash, noApp: u.noApp, alerts: withAlerts.has(String(u._id)) })) });
+});
+
+// The whole leaderboard. Admins are on it but can't win a gift
+router.get('/rank', async (req, res) => {
+    res.json({ success: true, board: (await leaderboard()).map(({ id, name, icon, canWin, points, streak, rounds, place }) => ({ id, name, icon, canWin, points, streak, rounds, place })) });
 });
 
 // Returns a one-time setup code for the admin to send on WhatsApp.
@@ -59,6 +66,7 @@ router.post('/:id/verify', async (req, res) => {
     const verified = req.body?.verified !== false;
     await User.updateOne({ _id: user._id }, verified ? { verifiedAt: new Date(), verifiedBy: req.user._id } : { $unset: { verifiedAt: 1, verifiedBy: 1 } });
     await log(req, verified ? 'member.verify' : 'member.unverify', user);
+    if (verified !== !!user.verifiedAt) await tell([user], verified ? 'You are verified. You can cash out when it is your turn.' : 'Your verification was removed. Please talk to an admin before your cash-out.');
     res.json({ success: true });
 });
 

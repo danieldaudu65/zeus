@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const User = require('../models/user');
 const { auth } = require('../middlewave/auth');
 const rateLimit = require('../middlewave/rateLimit');
+const { tellAdmins } = require('../utils/tell');
 const { Problem, cleanPhone, setAuthCookie, cookieOptions, publicUser } = require('../utils/helpers');
 
 const FIVE_WRONG = 5;
@@ -37,7 +38,7 @@ router.post('/setup', limit, async (req, res) => {
     const pin = String(req.body?.pin || '');
     if (!/^\d{6}$/.test(pin)) throw new Problem('Choose a 6-digit PIN.');
     if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) throw new Problem('That PIN is too easy to guess.');
-    const user = await User.findOne({ phone: cleanPhone(req.body?.phone), active: true }).select('+setupCodeHash +setupCodeExpires');
+    const user = await User.findOne({ phone: cleanPhone(req.body?.phone), active: true }).select('+setupCodeHash +setupCodeExpires +pinHash');
     const hash = user?.setupCodeExpires > new Date() ? user.setupCodeHash : null;
     if (!(await checkSecret(user, req.body?.code, hash))) throw new Problem('Wrong or expired code. Ask an admin for a new one.', 401);
     const saved = await User.findOneAndUpdate(
@@ -46,6 +47,7 @@ router.post('/setup', limit, async (req, res) => {
         { returnDocument: 'after' },
     );
     if (!saved) throw new Problem('This code has been used. Ask an admin for a new one.', 401);
+    if (!user.pinHash) await tellAdmins(`${saved.name} has signed up.`, saved); // not for a forgotten PIN
     setAuthCookie(res, saved);
     res.json({ success: true, user: publicUser(saved) });
 });

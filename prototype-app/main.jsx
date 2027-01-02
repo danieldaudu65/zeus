@@ -4,6 +4,8 @@ import AdminLayout from '@/app/admin/layout'
 import Today from '@/app/admin/page'
 import Ajors from '@/app/admin/groups/page'
 import Members from '@/app/admin/members/page'
+import GuidePage from '@/app/guide/page'
+import Messages from '@/app/admin/messages/page'
 import GroupScreen from '@/components/GroupScreen'
 import MemberLayout from '@/app/app/layout'
 import MemberApp from '@/app/app/page'
@@ -16,9 +18,9 @@ import { goTo, usePathname } from 'next/navigation'
 import { phone, reset, sample, signIn } from './server.js'
 
 const pages = {
-  '/': Site, '/join': JoinPage, '/sign-in': SignIn, '/app': () => <MemberLayout><MemberApp /></MemberLayout>,
+  '/': Site, '/join': JoinPage, '/guide': GuidePage, '/sign-in': SignIn, '/app': () => <MemberLayout><MemberApp /></MemberLayout>,
   '/admin': () => <AdminLayout><Today /></AdminLayout>, '/admin/groups': () => <AdminLayout><Ajors /></AdminLayout>,
-  '/admin/members': () => <AdminLayout><Members /></AdminLayout>, '/admin/groups/view': () => <AdminLayout><GroupScreen /></AdminLayout>,
+  '/admin/members': () => <AdminLayout><Members /></AdminLayout>, '/admin/messages': () => <AdminLayout><Messages /></AdminLayout>, '/admin/groups/view': () => <AdminLayout><GroupScreen /></AdminLayout>,
 }
 const sides = [['site', 'Website', '/'], ['member', 'Member', '/app'], ['admin', 'Admin', '/admin']]
 

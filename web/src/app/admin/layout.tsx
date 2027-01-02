@@ -8,7 +8,7 @@ import RoleSwitch from '@/components/RoleSwitch'
 import { Logo } from '@/components/ui'
 import { useSession } from '@/lib/session'
 
-const links = [['/admin', 'Today'], ['/admin/groups', 'Ajors'], ['/admin/members', 'Members']]
+const links = [['/admin', 'Today'], ['/admin/groups', 'Ajors'], ['/admin/members', 'Members'], ['/admin/messages', 'Messages']]
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const { signOut } = useSession()
@@ -26,7 +26,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
               {links.map(([to, label]) => {
                 const on = to === '/admin' ? path === to : path.startsWith(to)
-                return <Link key={to} href={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[44px] items-center rounded-xl px-4 font-bold ${on ? 'bg-white text-forest' : ''}`}>{label}</Link>
+                return <Link key={to} href={to} aria-current={on ? 'page' : undefined} className={`flex min-h-[44px] items-center rounded-xl px-3 font-bold sm:px-4 ${on ? 'bg-white text-forest' : ''}`}>{label}</Link>
               })}
             </nav>
             <div className="ml-auto flex items-center gap-4 font-bold"><RoleSwitch on="admin" /><button onClick={signOut} className="py-2.5 font-bold">Sign out</button></div>

@@ -37,12 +37,13 @@ function paid(g, slot, amountKobo, at, status = 'confirmed', more = {}) {
 }
 
 export function reset() {
-  db = { users: [], groups: [], ledger: [], payments: [], alerts: [], requests: [], past: null }
+  db = { users: [], groups: [], ledger: [], payments: [], alerts: [], requests: [], sent: [], past: null }
   phone.alerts = false
   db.boss = user('Zeus Admin', '00', { role: 'super_admin' })
   const names = ['Bola', 'Chidi', 'Ada', 'Funke', 'Ibrahim', 'Ngozi', 'Tunde', 'Mama Kemi', 'Sadiq', 'Blessing']
   const people = names.map((n, i) => user(n, String(i + 1).padStart(2, '0'), n === 'Mama Kemi' ? { noApp: true, joined: false, alerts: false } : {}))
   db.ada = people[2]
+  ;['football', 'car', 'cat', 'heart', 'shield', 'sun', 'zap', '', 'music'].forEach((icon, i) => { people[i].icon = icon })
 
   // A daily ajor in its third round. Ada is next to collect.
   const g = makeGroup({ name: '₦550 daily, December', frequency: 'daily', contributionKobo: 55000, paymentsPerRound: 10, slotsCount: 10, payoutKobo: 5000000, startDate: ajor.addDays(ajor.lagosToday(), -28) })
@@ -76,7 +77,7 @@ export function reset() {
 export const signIn = (kind) => { me = kind === 'member' ? db.ada : kind === 'admin' ? db.boss : null }
 
 // ---------- Reading ----------
-const open = (u) => ({ id: u.id, name: u.name, phone: u.phone, role: u.role, verified: u.verified })
+const open = (u) => ({ id: u.id, name: u.name, phone: u.phone, role: u.role, verified: u.verified, icon: u.icon ?? '' })
 const find = (id) => db.groups.find((g) => g.id === id) ?? no('Ajor not found.', 404)
 function view(g) {
   const rows = g.slots.map((slot) => { const entries = db.ledger.filter((e) => e.slot === slot); return { slot, number: slot.number, date: slot.date, name: slot.user?.name || 'Open', entries, standing: ajor.slotStanding(g, entries) } })
@@ -87,31 +88,27 @@ const info = ({ group: g, collectedKobo }) => ({
   payoutKobo: g.payoutKobo, startDate: g.startDate, currentRound: g.currentRound, announcedAt: g.announcedAt,
   roundDueKobo: ajor.roundDue(g), potKobo: ajor.potPerRound(g), marginKobo: ajor.marginPerRound(g), collectedKobo,
 })
-function board({ group, rows }) {
-  if (!group.currentRound) return []
-  const dates = rows.map((r) => r.date), people = new Map()
-  for (const { slot, entries } of rows) {
-    const u = slot.user
-    if (!u) continue
-    const own = db.payments.filter((p) => p.group === group && p.user === u && p.status === 'confirmed').flatMap((p) => p.split.filter((x) => x.slot === slot).map((x) => ({ amountKobo: x.amountKobo, transferredAt: p.transferredAt })))
-    for (const e of entries) if (e.type === 'deduction' && !entries.some((x) => x.undoes === e)) own.push({ amountKobo: e.amountKobo, transferredAt: e.createdAt, deducted: true })
-    const person = people.get(u.id) ?? { id: u.id, name: u.name, canWin: u.role === 'member', scores: [] }
-    person.scores.push(ajor.score(ajor.roundResults(group, own, dates, slot.fromRound), group.slotsCount))
-    people.set(u.id, person)
-  }
-  const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
-  const list = [...people.values()].map(({ scores, ...p }) => ({ ...p, points: Math.round(avg(scores.map((s) => s.points)) * 10) / 10, streak: Math.min(...scores.map((s) => s.streak)), daysEarly: avg(scores.map((s) => s.daysEarly)) }))
-    .sort((a, b) => b.points - a.points || b.daysEarly - a.daysEarly || a.name.localeCompare(b.name))
-  list.forEach((p, i) => { const q = list[i - 1]; p.place = q && q.points === p.points && q.daysEarly === p.daysEarly ? q.place : i + 1 })
-  return list
+function board() {
+  return ajor.rankPeople(db.groups.flatMap((g) => {
+    const { rows } = view(g), dates = rows.map((r) => r.date)
+    return rows.filter((r) => r.slot.user).map(({ slot, entries }) => {
+      const u = slot.user
+      const own = db.payments.filter((p) => p.group === g && p.user === u && p.status === 'confirmed').flatMap((p) => p.split.filter((x) => x.slot === slot).map((x) => ({ amountKobo: x.amountKobo, transferredAt: p.transferredAt })))
+      for (const e of entries) if (e.type === 'deduction' && !entries.some((x) => x.undoes === e)) own.push({ amountKobo: e.amountKobo, transferredAt: e.createdAt, deducted: true })
+      return { id: u.id, name: u.name, icon: u.icon ?? '', canWin: u.role === 'member', ajor: g.id, slotsCount: g.slotsCount, results: ajor.roundResults(g, own, dates, slot.fromRound), progress: ajor.roundProgress(g, own, dates, slot.fromRound) }
+    })
+  }))
+}
+function rankFor(u) {
+  const list = board()
+  return { top: list.slice(0, 10).map((p) => ({ ...p, mine: p.id === u.id })), me: list.find((p) => p.id === u.id) ?? null, people: list.length }
 }
 function memberView(g) {
-  const v = view(g), mine = v.rows.filter((r) => r.slot.user === me), list = board(v), own = list.find((p) => p.id === me.id), payee = v.rows[g.currentRound - 1]
+  const v = view(g), mine = v.rows.filter((r) => r.slot.user === me), payee = v.rows[g.currentRound - 1]
   return {
     ...info(v), payee: payee && { number: payee.number, name: payee.name, date: payee.date },
     mySlots: mine.map((r) => ({ id: r.slot.id, number: r.number, date: r.date, cashedOut: !!r.slot.cashedOutAt, sentKobo: r.entries.filter((e) => e.type === 'payout' || e.type === 'payout_undone').reduce((s, e) => s - e.amountKobo, 0), ...r.standing })),
     slots: v.rows.map((r) => ({ number: r.number, name: r.name, date: r.date, cashedOut: !!r.slot.cashedOutAt, status: r.standing.status, mine: mine.includes(r) })),
-    rank: { top: list.slice(0, 3), me: own ?? null },
   }
 }
 function openGroups(u) {
@@ -159,6 +156,27 @@ function announce(g) {
   phone.listen?.('A new ajor is open', message)
   return db.users.filter((u) => u.alerts).length
 }
+const badges = [
+  ['first', 'sprout', 'First payment', 'Have one payment confirmed', (f) => f.payments > 0], ['early', 'sunrise', 'Early bird', 'Finish paying a round a day early', (f) => f.early],
+  ['streak3', 'flame', 'On fire', 'Pay 3 rounds on time in a row', (f) => f.best >= 3], ['streak5', 'rocket', 'Unstoppable', 'Pay 5 rounds on time in a row', (f) => f.best >= 5],
+  ['cashout', 'coins', 'Cashed out', 'Collect a cash-out', (f) => f.cashOuts > 0], ['finished', 'medal', 'Finisher', 'Stay until an ajor is complete', (f) => f.finished > 0],
+  ['perfect', 'gem', 'Perfect ajor', 'Pay every round of an ajor on time', (f) => f.perfect], ['top3', 'crown', 'Top 3', 'Be in the top 3 with 30 points or more', (f) => f.place > 0 && f.place <= 3 && f.points >= 30],
+]
+function profile(u) {
+  const own = db.groups.filter((g) => g.slots.some((s) => s.user === u)), paid = db.payments.filter((p) => p.user === u && p.status === 'confirmed'), outs = db.ledger.filter((e) => e.user === u && ['payout', 'payout_undone'].includes(e.type)), r = board().find((p) => p.id === u.id)
+  const facts = { ajors: own.length, finished: own.filter((g) => g.status === 'completed').length, payments: paid.length, paidKobo: paid.reduce((s, p) => s + p.amountKobo, 0), cashOuts: outs.reduce((n, e) => n + (e.type === 'payout' ? 1 : -1), 0), collectedKobo: outs.reduce((s, e) => s - e.amountKobo, 0), points: r?.points ?? 0, place: r?.points ? r.place : 0, streak: r?.streak ?? 0, best: r?.best ?? 0, onTime: r?.onTime ?? 0, rounds: r?.rounds ?? 0, early: !!r?.early, perfect: !!r?.perfect }
+  return { since: ago(40), icon: u.icon ?? '', facts, badges: badges.map(([key, icon, name, how, won]) => ({ key, icon, name, how, won: won(facts) })) }
+}
+function choices() {
+  const views = db.groups.filter((g) => g.status !== 'completed').map(view), joined = db.users.filter((u) => u.joined).sort((a, b) => a.name.localeCompare(b.name))
+  const on = (u) => (u === db.ada ? phone.alerts : u.alerts), users = (v, only = () => true) => v.rows.filter((r) => r.slot.user && only(r)).map((r) => r.slot.user)
+  return [
+    { to: 'all', label: 'Everyone', who: joined },
+    { to: 'owing', label: 'People who still have to pay', who: views.filter((v) => v.group.status === 'active').flatMap((v) => users(v, (r) => r.standing.owed > 0 && !db.payments.some((p) => p.status === 'submitted' && p.user === r.slot.user && p.group === v.group))) },
+    ...views.map((v) => ({ to: `ajor:${v.group.id}`, label: v.group.name, start: `${v.group.name}: `, who: users(v) })),
+    ...joined.map((u) => ({ to: `member:${u.id}`, label: u.name, one: true, who: [u] })),
+  ].map((c) => { const all = [...new Set(c.who)], who = all.filter((u) => u.joined); return { ...c, one: !!c.one, who, people: who.length, notJoined: all.length - who.length, alertsOn: who.filter(on).length } })
+}
 function give(g, n, u) {
   const s = g.slots[n - 1]
   if (g.status === 'completed' || s.cashedOutAt) no('A slot that has cashed out cannot change hands.')
@@ -192,8 +210,10 @@ const routes = [
   ['GET', '/member/home', () => {
     const groups = db.groups.filter((g) => g.slots.some((s) => s.user === me)).map(memberView), order = { active: 0, filling: 1, completed: 2 }
     const fresh = db.alerts.filter((n) => n.user === me && !n.readAt)
-    return { groups: groups.sort((a, b) => order[a.status] - order[b.status]), unread: fresh.length, latest: fresh[0] ? { id: fresh[0].id, text: fresh[0].text } : null, account: { bank: 'Sample Bank', name: 'Prototype only, do not pay', number: '0000000000' } }
+    return { groups: groups.sort((a, b) => order[a.status] - order[b.status]), rank: rankFor(me), unread: fresh.length, latest: fresh[0] ? { id: fresh[0].id, text: fresh[0].text } : null, account: { bank: 'Sample Bank', name: 'Prototype only, do not pay', number: '0000000000' } }
   }],
+  ['GET', '/member/profile', () => profile(me)],
+  ['PUT', '/member/icon', (b) => { me.icon = b.icon || '' }],
   ['GET', '/member/history', () => ({ items: [
     ...db.payments.filter((p) => p.user === me).map((p) => ({ id: p.id, kind: 'payment', amountKobo: p.amountKobo, status: p.status, reason: p.reason, at: p.transferredAt, group: p.group.name })),
     ...db.ledger.filter((e) => e.user === me && ['payout', 'fee', 'fee_waived', 'deduction', 'payout_undone', 'deduction_undone'].includes(e.type)).map((e) => ({ id: e.id, kind: e.type, amountKobo: Math.abs(e.amountKobo), at: e.createdAt, group: e.group.name })),
@@ -258,7 +278,7 @@ const routes = [
   ['GET', '/admin_groups/(\\w+)', (b, id) => {
     const v = view(find(id))
     return {
-      group: info(v), cashOut: v.group.status === 'active' ? cashOutCheck(v) : null, roster: v.group.currentRound ? ajor.rosterText(v.group, v.rows) : '', board: board(v),
+      group: info(v), cashOut: v.group.status === 'active' ? cashOutCheck(v) : null, roster: v.group.currentRound ? ajor.rosterText(v.group, v.rows) : '',
       slots: v.rows.map((r) => ({ id: r.slot.id, number: r.number, date: r.date, originalDate: r.slot.originalDate, name: r.name, userId: r.slot.user?.id ?? null, verified: !!r.slot.user?.verified, noApp: !!r.slot.user?.noApp, phone: r.slot.user?.phone ?? null, cashedOut: !!r.slot.cashedOutAt, ...r.standing })),
       payments: db.payments.filter((p) => p.group === v.group && ['confirmed', 'reversed'].includes(p.status)).sort((a, c) => c.handledAt - a.handledAt).slice(0, 12).map((p) => ({ id: p.id, name: p.user.name, amountKobo: p.amountKobo, status: p.status, at: p.transferredAt, receipt: p.receipt && p.id })),
     }
@@ -314,6 +334,7 @@ const routes = [
     enter(g, s, b.waive ? 'fee_waived' : 'fee', b.waive ? amount : -amount); tell([s.user], `${g.name}: a ${naira(amount)} late fee was ${b.waive ? 'removed' : 'added'}. ${reason}`)
   }],
 
+  ['GET', '/admin_members/rank', () => ({ board: board() })],
   ['GET', '/admin_members', () => ({ members: [...db.users].sort((a, b) => a.name.localeCompare(b.name)).map((u) => ({ ...open(u), joined: u.joined, noApp: u.noApp, alerts: u === db.ada ? phone.alerts : u.alerts })) })],
   ['POST', '/admin_members', (b) => {
     const number = phoneNo(b.phone), noApp = b.app === 'no' && b.role !== 'admin'
@@ -328,6 +349,14 @@ const routes = [
     db.users = db.users.filter((x) => x !== u)
   }],
   ['POST', '/admin_members/(\\w+)/code', (b, id) => ({ code: code(), slots: db.groups.filter((g) => g.status !== 'completed').flatMap((g) => g.slots.filter((s) => s.user?.id === id).map((s) => `slot ${s.number} in ${g.name}`)) })],
+  ['GET', '/admin_messages', () => ({ choices: choices().map(({ who: _, start: __, ...c }) => c), sent: db.sent, remindersRan: new Date() })],
+  ['POST', '/admin_messages', (b) => {
+    const c = choices().find((x) => x.to === b.to) ?? no('Choose who to send this to.'), message = `${c.start ?? ''}${text(b.text, 'Write your message.')}`
+    if (!c.people) no('Nobody here can get it.', 409)
+    if (db.sent.some((m) => m.text === message && m.label === c.label && Date.now() - m.at < 600000)) no('This same message was sent to them a few minutes ago.', 409)
+    tell(c.who, message); db.sent.unshift({ id: newId(), at: new Date(), by: me.name, text: message, label: c.label, people: c.people })
+    return { people: c.people, phones: c.alertsOn }
+  }],
   ['GET', '/admin_record', () => ({ record: record(), past: db.past })],
   ['PUT', '/admin_record', (b) => { db.past = { paidOutKobo: Math.max(0, Math.round(+b.paidOut * 100) || 0), cashOuts: +b.cashOuts || 0, ajors: +b.ajors || 0 } }],
 ]

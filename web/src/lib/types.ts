@@ -1,6 +1,6 @@
 export type Frequency = 'daily' | 'weekly' | 'monthly'
 export type PayStatus = 'paid' | 'part' | 'none' | 'not_started'
-export type User = { id: string; name: string; phone: string; role: 'member' | 'admin' | 'super_admin'; verified: boolean }
+export type User = { id: string; name: string; phone: string; role: 'member' | 'admin' | 'super_admin'; verified: boolean; icon?: string }
 
 export type Terms = {
   frequency: Frequency; contributionKobo: number; paymentsPerRound: number; slotsCount: number; payoutKobo: number
@@ -18,10 +18,12 @@ export type MemberGroup = GroupInfo & {
   payee?: { number: number; name: string; date: string }
   mySlots: MySlot[]
   slots: { number: number; name: string; date: string; cashedOut: boolean; status: PayStatus; mine: boolean }[]
-  rank: { top: { name: string; points: number; place: number }[]; me: { points: number; streak: number; place: number } | null }
+  rank?: Rank // sent with each ajor too, by older servers
 }
+// One leaderboard for the whole of Zeus
+export type Rank = { top: { name: string; icon?: string; points: number; place: number; mine?: boolean }[]; me: { points: number; streak: number; place: number } | null; people?: number }
 export type OpenGroup = Terms & { id: string; name: string; startDate: string; openSlots: number[]; joinSlots: number[]; firstSlot: number; dates?: string[]; status?: GroupInfo['status']; currentRound?: number }
-export type Home = { groups: MemberGroup[]; unread: number; latest: { id: string; text: string } | null; account: { bank: string; name: string; number: string } }
+export type Home = { groups: MemberGroup[]; rank?: Rank; unread: number; latest: { id: string; text: string } | null; account: { bank: string; name: string; number: string } }
 export type HistoryItem = { id: string; kind: string; amountKobo: number; status?: string; reason?: string; at: string; group?: string }
 
 export type CashOut = {
@@ -32,7 +34,6 @@ export type AdminSlot = Standing & {
 }
 export type AdminGroup = {
   group: GroupInfo; slots: AdminSlot[]; cashOut: CashOut | null; roster: string
-  board: { id: string; name: string; canWin: boolean; points: number; streak: number; place: number }[]
   payments: { id: string; name?: string; amountKobo: number; status: string; at: string; receipt?: string }[]
 }
 export type Today = {
