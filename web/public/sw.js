@@ -41,7 +41,7 @@ self.addEventListener('push', (e) => {
   let message = {}
   try { message = e.data.json() } catch { /* show the plain one below */ }
   e.waitUntil(self.registration.showNotification(message.title || 'Zeus Ajor', {
-    body: message.body || 'Open Zeus to see what is new.', icon: '/icon-192.png', data: { url: message.url || '/app' },
+    body: message.body || 'Open Zeus to see what is new.', icon: '/icon-192.png', badge: '/badge.png', data: { url: message.url || '/app' },
   }))
 })
 self.addEventListener('notificationclick', (e) => {

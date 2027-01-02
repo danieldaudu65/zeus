@@ -15,7 +15,7 @@ export default function AddPeople({ groupId, slots, done }: { groupId: string; s
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [added, setAdded] = useState<Added[]>([])
-  const [sent, setSent] = useState<string[]>([])
+  const [made, setMade] = useState<Record<string, Invite>>({}) // kept while this page is open, so a message can be opened again
   const [invite, setInvite] = useState<Invite | null>(null)
   const lines = readPeople(text, slots)
   const good = lines.filter((l) => !l.problem)
@@ -31,8 +31,9 @@ export default function AddPeople({ groupId, slots, done }: { groupId: string; s
   async function makeCode(p: Added) {
     setBusy(true); setError('')
     try {
-      const made = await api<{ code: string; slots?: string[] }>(`/admin_members/${p.id}/code`, 'POST')
-      setInvite({ name: p.name, phone: p.phone, code: made.code, slots: made.slots }); setSent((s) => [...s, p.id])
+      const fresh = await api<{ code: string; slots?: string[] }>(`/admin_members/${p.id}/code`, 'POST')
+      const message = { name: p.name, phone: p.phone, code: fresh.code, slots: fresh.slots }
+      setInvite(message); setMade((m) => ({ ...m, [p.id]: message }))
     } catch (e) { setError(messageOf(e)) }
     setBusy(false)
   }
@@ -45,12 +46,13 @@ export default function AddPeople({ groupId, slots, done }: { groupId: string; s
       {added.length ? (
         <>
           <p>{waiting.length ? 'Send each person their code. When they sign in, this ajor is already there.' : 'They all use the app already, and have been told.'}</p>
+          {Object.keys(made).length > 0 && <p>You can see a code again until you leave this page. After that, make a new one in Members.</p>}
           {invite && <InviteCard invite={invite} close={() => setInvite(null)} />}
           <ul>
             {waiting.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-3 border-b border-[#b5dcc2] py-1.5">
                 <span><strong className="font-extrabold">{p.name}</strong><span className="block text-[0.9375rem]">+{p.phone}</span></span>
-                {sent.includes(p.id) ? <span>Code made</span> : <button disabled={busy} className="min-h-[44px] font-bold underline underline-offset-4" onClick={() => makeCode(p)}>Send code</button>}
+                <button disabled={busy} className="min-h-[44px] font-bold underline underline-offset-4" onClick={() => (made[p.id] ? setInvite(made[p.id]) : makeCode(p))}>{made[p.id] ? 'See code again' : 'Send code'}</button>
               </li>
             ))}
           </ul>

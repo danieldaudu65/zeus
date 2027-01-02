@@ -182,7 +182,10 @@ const routes = [
   ['POST', '/auth/logout', () => { me = null }],
   // In the prototype any PIN works, so nobody types a real one
   ['POST', '/auth/(login|setup)', (b) => { me = db.users.find((u) => u.phone === phoneNo(b.phone)) ?? db.ada; return { user: open(me) } }],
-  ['GET', '/public/packages', () => ({ groups: openGroups() })],
+  ['GET', '/public/packages', () => ({ groups: db.groups.filter((g) => g.status !== 'completed').map((g) => {
+    const openSlots = g.status === 'filling' ? g.slots.filter((s) => !s.user).map((s) => s.number) : [], firstSlot = ajor.firstSlotFor(g.slotsCount, false)
+    return { ...info(view(g)), dates: g.slots.map((s) => s.date), openSlots, firstSlot, joinSlots: openSlots.filter((n) => n >= firstSlot) }
+  }) })],
   ['GET', '/public/record', () => ({ record: record() })],
   ['POST', '/public/join', (b) => askToJoin(b.group, +b.slotNumber, text(b.name, 'Enter your name.'), phoneNo(b.phone))],
 

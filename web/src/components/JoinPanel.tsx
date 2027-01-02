@@ -25,6 +25,7 @@ export default function JoinPanel({ group, slot, pick }: { group: OpenGroup; slo
 
 // Same rule as cashOutDate in Backend/utils/ajor.js
 export function cashOut(g: OpenGroup, slot: number) {
+  if (g.dates?.[slot - 1]) return g.dates[slot - 1] // the server's own date, which an admin may have moved
   const n = slot * g.paymentsPerRound
   const d = new Date(`${g.startDate}T00:00:00Z`)
   if (g.frequency !== 'monthly') d.setUTCDate(d.getUTCDate() + n * (g.frequency === 'weekly' ? 7 : 1) - 1)

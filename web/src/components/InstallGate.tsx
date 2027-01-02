@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { promptInstall, rightBrowser, useInstall } from '@/lib/install'
+import { continueInBrowser, promptInstall, rightBrowser, useInstall } from '@/lib/install'
 import { PushAsk } from './PushAsk'
 import Splash from './Splash'
 import { Button, CopyButton } from './ui'
@@ -31,6 +31,25 @@ function OpenRight() {
   )
 }
 
+// Android when Chrome hasn't offered to install. That is usually a weak network, so let them try again,
+// and after a little while let them carry on in Chrome. Nobody should be locked out.
+function AndroidSteps() {
+  const [late, setLate] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setLate(true), 6000); return () => clearTimeout(t) }, [])
+  return (
+    <div className="flex flex-col gap-5">
+      <Steps list={[<>Open this page in <b>Chrome</b>.</>, <>Tap the <b>⋮</b> menu at the top right.</>, <>Scroll down and tap <b>Add to Home screen</b> or <b>Install and create shortcut</b>.</>, <>Tap <b>Install</b>, then open Zeus Ajor from your home screen.</>]} />
+      {late && (
+        <div className="rise flex flex-col gap-3 border-t-2 border-mist pt-5">
+          <p><b>Does it say it can&apos;t be installed?</b> Your network may be weak. Try again first.</p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+          <Button look="line" onClick={continueInBrowser}>Use Zeus in Chrome</Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // On phones, members sign in only from the installed app. Asking for a slot needs no app. Laptops use the browser.
 export default function InstallGate({ children }: { children: ReactNode }) {
   const { ready, need, canPrompt, justInstalled, where } = useInstall()
@@ -53,7 +72,7 @@ export default function InstallGate({ children }: { children: ReactNode }) {
           ) : canPrompt ? (
             <Button className="w-full text-xl" disabled={busy} onClick={async () => { setBusy(true); try { await promptInstall() } finally { setBusy(false) } }}>{busy ? 'Waiting…' : 'Install the app'}</Button>
           ) : (
-            <Steps list={[<>Open this page in <b>Chrome</b>.</>, <>Tap the <b>⋮</b> menu at the top right.</>, <>Tap <b>Add to Home screen</b>, then <b>Install</b>.</>, 'Open Zeus Ajor from your home screen.']} />
+            <AndroidSteps />
           )}
         </section>
       )}

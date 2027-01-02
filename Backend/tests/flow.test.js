@@ -165,6 +165,10 @@ test('a whole ajor', { skip: !uri && 'Set TEST_MONGODB_URI to run this' }, async
     assert.match((await boss.post(listUrl, { people: [{ slot: 1, name: 'Efe', phone: '08000000012' }] })).message, /already belongs to Dayo/);
     const invite = await boss.post(`/admin_members/${put.people[0].id}/code`);
     assert.deepEqual(invite.slots, ['slot 1 in Old list', 'slot 4 in Old list']);
+    const site = (await client().get('/public/packages')).groups;
+    assert.deepEqual(site.map((g) => [g.name, g.status, g.openSlots]), [['Test', 'active', []], ['Old list', 'filling', [3]]]);
+    assert.equal(site[1].dates.length, 4);
+    assert.doesNotMatch(JSON.stringify(site), /Dayo|Ada|234800/, 'no member details on the website');
     const dayo = client();
     assert.equal((await dayo.post('/auth/setup', { phone: '08000000011', code: invite.code, pin: '739157' })).status, 200);
     assert.deepEqual((await dayo.get('/member/home')).groups[0].mySlots.map((s) => s.number), [1, 4], 'their ajor is there when they sign in');

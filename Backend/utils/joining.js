@@ -18,17 +18,34 @@ async function hasGoodRecord(userId) {
     return views.some((v) => v.group.status === 'completed') && views.every((v) => mine(v).every((r) => r.standing.oldDebt === 0 && r.standing.feeOwed === 0));
 }
 
+// Every ajor that is not finished, for the website: terms, dates and which slots are free. No names, phones or payments.
+async function currentGroups() {
+    const groups = await Group.find({ status: { $ne: 'completed' } }).sort('contributionKobo createdAt').lean();
+    const slots = await Slot.find({ group: { $in: groups.map((g) => g._id) } }).sort('number').lean();
+    return groups.map((g) => {
+        const mine = slots.filter((s) => String(s.group) === String(g._id));
+        const openSlots = g.status === 'filling' ? mine.filter((s) => !s.user).map((s) => s.number) : [];
+        const firstSlot = firstSlotFor(g.slotsCount, false);
+        return {
+            id: g._id, name: g.name, status: g.status, currentRound: g.currentRound, frequency: g.frequency, contributionKobo: g.contributionKobo,
+            paymentsPerRound: g.paymentsPerRound, slotsCount: g.slotsCount, payoutKobo: g.payoutKobo, startDate: g.startDate,
+            dates: mine.map((s) => s.date), openSlots, firstSlot, joinSlots: openSlots.filter((n) => n >= firstSlot),
+        };
+    });
+}
+
 // Ajors that still have room. Slots this person may ask for are in joinSlots.
 async function openGroups(user = null) {
     const good = user ? await hasGoodRecord(user._id) : false;
     const groups = await Group.find({ status: 'filling' }).sort('contributionKobo').lean();
-    const open = await Slot.find({ group: { $in: groups.map((g) => g._id) }, user: null }).sort('number').lean();
+    const slots = await Slot.find({ group: { $in: groups.map((g) => g._id) } }).sort('number').lean();
     return groups.map((g) => {
-        const openSlots = open.filter((s) => String(s.group) === String(g._id)).map((s) => s.number);
+        const mine = slots.filter((s) => String(s.group) === String(g._id));
+        const openSlots = mine.filter((s) => !s.user).map((s) => s.number);
         const firstSlot = firstSlotFor(g.slotsCount, good);
         return {
             id: g._id, name: g.name, frequency: g.frequency, contributionKobo: g.contributionKobo, paymentsPerRound: g.paymentsPerRound,
-            slotsCount: g.slotsCount, payoutKobo: g.payoutKobo, startDate: g.startDate, openSlots, firstSlot, joinSlots: openSlots.filter((n) => n >= firstSlot),
+            slotsCount: g.slotsCount, payoutKobo: g.payoutKobo, startDate: g.startDate, dates: mine.map((s) => s.date), openSlots, firstSlot, joinSlots: openSlots.filter((n) => n >= firstSlot),
         };
     }).filter((g) => g.openSlots.length);
 }
@@ -134,4 +151,4 @@ async function waitingRequests() {
     }));
 }
 
-module.exports = { openGroups, askToJoin, approveJoin, addPeople, rejectJoin, waitingRequests };
+module.exports = { currentGroups, openGroups, askToJoin, approveJoin, addPeople, rejectJoin, waitingRequests };

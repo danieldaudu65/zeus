@@ -22,6 +22,10 @@ export default function Group() {
   if (!data) return <Loading error={error} retry={reload} />
   const { group: g, slots, cashOut } = data
   const active = g.status === 'active'
+  // Who in this ajor has signed up, so an admin knows who to follow up
+  const person = (id: string | null) => members.data?.members.find((m) => m.id === id)
+  const people = [...new Set(slots.map((s) => s.userId).filter(Boolean))].map(person).filter((m) => m && !m.noApp) as Member[]
+  const signedUp = people.filter((m) => m.joined).length
   const send = (path: string, method = 'POST') => async (body: unknown) => { await api(path, method, body); await reload() }
 
   const stand = (s: AdminSlot) => {
@@ -112,7 +116,7 @@ export default function Group() {
         </section>
       )}
 
-      {g.status === 'filling' && <AddPeople groupId={g.id} slots={g.slotsCount} done={reload} />}
+      {g.status === 'filling' && <AddPeople groupId={g.id} slots={g.slotsCount} done={() => Promise.all([reload(), members.reload()])} />}
 
       {cashOut && (
         <section className="grid items-center gap-6 rounded-3xl bg-forest p-6 text-white md:grid-cols-[1fr_auto]">
@@ -142,12 +146,12 @@ export default function Group() {
       )}
 
       <section>
-        <h2 className="mb-2 text-2xl">Slots</h2>
+        <div className="mb-2 flex items-baseline justify-between gap-4"><h2 className="text-2xl">Slots</h2>{people.length > 0 && <p className="font-bold">{signedUp} of {people.length} signed up</p>}</div>
         <ol>
           {slots.map((s) => (
             <li key={s.id} className={`grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-[#b5dcc2] py-2.5 ${s.userId ? 'md:grid-cols-[2rem_1.2fr_1fr_27rem]' : ''}`}>
               <span className="text-xl font-extrabold">{s.number}</span>
-              <span className="min-w-0"><strong className="block truncate font-extrabold">{s.name}</strong><span className="block text-[0.9375rem]">{s.cashedOut ? 'Cashed out' : day(s.date)}{s.date !== s.originalDate && !s.cashedOut && `, first set for ${day(s.originalDate)}`}{s.userId && !s.verified && ', not verified'}{s.noApp && ', no app'}</span></span>
+              <span className="min-w-0"><strong className="block truncate font-extrabold">{s.name}</strong><span className="block text-[0.9375rem]">{s.cashedOut ? 'Cashed out' : day(s.date)}{s.date !== s.originalDate && !s.cashedOut && `, first set for ${day(s.originalDate)}`}{s.userId && !s.verified && ', not verified'}{s.noApp && ', no app'}</span>{person(s.userId) && !s.noApp && <span className={`mt-1 inline-block rounded-md px-2 text-[0.9375rem] font-bold ${person(s.userId)!.joined ? 'bg-go text-deep' : 'bg-[#ffe9b8] text-[#5c3b00]'}`}>{person(s.userId)!.joined ? 'Signed up' : 'Not signed up yet'}</span>}</span>
               {s.userId && (
                 <span className={`text-right md:text-left ${s.oldDebt ? 'text-[#a3210f]' : ''}`}>
                   <strong className="block font-extrabold">{s.owed ? `${naira(s.owed)} to pay` : s.credit || active ? 'Paid' : ''}</strong>

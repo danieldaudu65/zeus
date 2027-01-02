@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { messageOf } from '@/lib/api'
-import { isStandalone } from '@/lib/install'
+import { inBrowser, isStandalone, platform } from '@/lib/install'
 import { pushState, turnOnPush } from '@/lib/push'
 import type { PushState } from '@/lib/push'
 import { Button, Notice } from './ui'
@@ -28,7 +28,7 @@ export function PushAsk() {
   const [open, setOpen] = useState(false)
   const { busy, error, turnOn } = useTurnOn(() => setOpen(false))
   useEffect(() => {
-    if (!isStandalone() || pushState() !== 'ask' || saidLater()) return
+    if (!(isStandalone() || (platform() === 'android' && inBrowser())) || pushState() !== 'ask' || saidLater()) return
     const t = setTimeout(() => setOpen(true), 1200)
     return () => clearTimeout(t)
   }, [])

@@ -17,6 +17,18 @@ export function isStandalone() {
     || (navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
+// Some Android phones can't install it (weak network, no Play services). They may use Zeus in Chrome instead.
+const BROWSER = 'zeus-in-browser'
+let browserOk = false // for phones that don't allow saving
+export function inBrowser() {
+  try { return browserOk || localStorage.getItem(BROWSER) === 'yes' } catch { return browserOk }
+}
+export function continueInBrowser() {
+  browserOk = true
+  try { localStorage.setItem(BROWSER, 'yes') } catch { /* private browsing: for this visit only */ }
+  window.dispatchEvent(new Event('zeus-install'))
+}
+
 export type Platform = 'ios' | 'iosother' | 'android' | 'inapp' | 'desktop'
 const isIphone = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 export function platform(): Platform {
@@ -38,7 +50,7 @@ export function rightBrowser() {
 
 // Not asked for during "npm run dev", or on plain http, where installing is impossible
 function state() {
-  const need = process.env.NODE_ENV === 'production' && window.isSecureContext && platform() !== 'desktop' && !isStandalone()
+  const need = process.env.NODE_ENV === 'production' && window.isSecureContext && platform() !== 'desktop' && !isStandalone() && !(platform() === 'android' && inBrowser())
   return [need, !!window.__zeusInstall, installed, platform()].join('|')
 }
 

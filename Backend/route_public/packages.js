@@ -1,12 +1,12 @@
 const router = require('express').Router();
 const rateLimit = require('../middlewave/rateLimit');
-const { openGroups, askToJoin } = require('../utils/joining');
+const { currentGroups, askToJoin } = require('../utils/joining');
 const { trackRecord } = require('../utils/record');
 const { cleanId, cleanPhone, needText } = require('../utils/helpers');
 
-// Open slots only. No member details leave this route.
+// The ajors shown on the website. No member details leave this route.
 router.get('/packages', async (req, res) => {
-    res.json({ success: true, groups: await openGroups() });
+    res.json({ success: true, groups: await currentGroups() });
 });
 
 // Totals only, kept for a minute so a busy website doesn't keep asking the database

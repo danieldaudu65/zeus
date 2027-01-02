@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AppSection from '@/components/AppSection'
 import JoinSection from '@/components/JoinSection'
 import PlanSection from '@/components/PlanSection'
@@ -13,13 +13,16 @@ import Reveal, { ScrollMotion } from '@/components/Reveal'
 import Stage from '@/components/Stage'
 import type { StageApi } from '@/components/Stage'
 import { Logo } from '@/components/ui'
+import { useLoad } from '@/lib/api'
 import { whatsapp } from '@/lib/contact'
 import { isStandalone } from '@/lib/install'
+import { naira } from '@/lib/format'
 import { useSession } from '@/lib/session'
+import type { OpenGroup } from '@/lib/types'
 
 const wrap = 'mx-auto w-full max-w-[1200px] px-5'
 const big = 'text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[3.125rem]'
-const sample = Array.from({ length: 10 }, (_, i) => ({ n: i + 1, open: i === 8 }))
+const full = Array.from({ length: 10 }, (_, i) => ({ n: i + 1 })) // until the ajors have loaded
 
 const steps = [
   ['tile', 'Pick a slot and join', 'Your slot number sets your cash-out date. An admin checks your request and lets you in.'],
@@ -57,6 +60,15 @@ export default function Site() {
   // A Zeus link tapped on Android opens the installed app, so take members straight to their ajor
   useEffect(() => { if (user && isStandalone()) router.replace(homeFor(user)) }, [user, router])
   const toJoin = () => document.getElementById('join')?.scrollIntoView()
+  const ajors = useLoad<{ groups: OpenGroup[] }>('/public/packages')
+  const groups = ajors.data?.groups ?? []
+  // The circle at the top is a real ajor, with its real free slots
+  const [start, setStart] = useState<{ id: string; slot: number } | null>(null)
+  const shown = groups.find((g) => g.joinSlots.length) ?? groups[0]
+  const slots = shown ? Array.from({ length: shown.slotsCount }, (_, i) => i + 1).map((n) => ({ n, open: shown.joinSlots.includes(n), empty: shown.openSlots.includes(n) && !shown.joinSlots.includes(n) })) : full
+  const front = shown?.joinSlots[0]
+  const [ready, setReady] = useState(false)
+  useEffect(() => { if (ready && front) stage.current?.face(front) }, [ready, front])
 
   return (
     <div className="overflow-x-clip text-lg leading-normal">
@@ -78,7 +90,10 @@ export default function Site() {
               <p className="max-w-[27em] text-xl">Join an ajor, pay the same amount as everyone else, and collect the full payout when it is your turn.</p>
               <button onClick={toJoin} className="key px-8 text-xl">Join an ajor</button>
             </div>
-            <div className="sink"><Stage view="circle" slots={sample} api={stage} onReady={() => stage.current?.face(9)} touch="pan-y" onTap={(n) => { if (n === 9) toJoin() }} className="h-[400px] md:h-[540px]" /></div>
+            <div className="sink">
+              <Stage view="circle" slots={slots} api={stage} onReady={() => setReady(true)} touch="pan-y" onTap={(n) => { if (shown?.joinSlots.includes(n)) { setStart({ id: shown.id, slot: n }); toJoin() } }} className="h-[400px] md:h-[540px]" />
+              <p className="min-h-[1.5em] text-center text-base font-bold text-soft">{shown && (shown.joinSlots.length ? `${naira(shown.contributionKobo)} ${shown.frequency}, collect ${naira(shown.payoutKobo)}. Tap a bright slot to ask for it.` : `${naira(shown.contributionKobo)} ${shown.frequency}, collect ${naira(shown.payoutKobo)}`)}</p>
+            </div>
           </div>
         </div>
       </header>
@@ -104,14 +119,14 @@ export default function Site() {
       </section>
 
       <main>
-        <PlanSection />
-        <AppSection />
-        <JoinSection />
+        <PlanSection groups={groups} />
+        <AppSection groups={groups} />
+        <JoinSection ajors={ajors} start={start} />
 
         <section className="bg-forest pt-16 text-white">
           <div className={`${wrap} grid items-end gap-10 md:grid-cols-2`}>
             <Reveal from="left" className="flex flex-col gap-4 md:pb-16"><h2 className={big}>Pay on time and climb to the top</h2><p className="text-xl">You earn points for paying on time, never for paying more. See your streak and your place in your ajor.</p></Reveal>
-            <Stage lazy view="podium" slots={sample} touch="pan-y" onTap={() => {}} className="h-[300px] sm:h-[380px]" />
+            <Stage lazy view="podium" slots={full} touch="pan-y" onTap={() => {}} className="h-[300px] sm:h-[380px]" />
           </div>
         </section>
 

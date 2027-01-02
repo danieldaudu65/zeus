@@ -20,7 +20,7 @@ export type MemberGroup = GroupInfo & {
   slots: { number: number; name: string; date: string; cashedOut: boolean; status: PayStatus; mine: boolean }[]
   rank: { top: { name: string; points: number; place: number }[]; me: { points: number; streak: number; place: number } | null }
 }
-export type OpenGroup = Terms & { id: string; name: string; startDate: string; openSlots: number[]; joinSlots: number[]; firstSlot: number }
+export type OpenGroup = Terms & { id: string; name: string; startDate: string; openSlots: number[]; joinSlots: number[]; firstSlot: number; dates?: string[]; status?: GroupInfo['status']; currentRound?: number }
 export type Home = { groups: MemberGroup[]; unread: number; latest: { id: string; text: string } | null; account: { bank: string; name: string; number: string } }
 export type HistoryItem = { id: string; kind: string; amountKobo: number; status?: string; reason?: string; at: string; group?: string }
 

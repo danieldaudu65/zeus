@@ -3,17 +3,19 @@
 import { useState } from 'react'
 import CountUp from '@/components/CountUp'
 import Picker from '@/components/Picker'
-import { cycle, naira, totalPaid } from '@/lib/format'
-import { packages } from '@/lib/packages'
+import { cashOut } from '@/components/JoinPanel'
+import { cycle, day, naira, totalPaid } from '@/lib/format'
+import type { OpenGroup } from '@/lib/types'
 
 const unit = { daily: 'day', weekly: 'week', monthly: 'month' } as const
-const choices = packages.map((x, i) => ({ value: String(i), label: `${naira(x.contributionKobo)} ${x.frequency}`, note: `collect ${naira(x.payoutKobo)}` }))
 
-// Lets people try a package and a slot before they ask to join
-export default function PlanSection() {
-  const [pick, setPick] = useState(0)
+// Lets people try one of the current ajors and a slot before they ask to join
+export default function PlanSection({ groups }: { groups: OpenGroup[] }) {
+  const [pick, setPick] = useState('')
   const [chosen, setSlot] = useState(7)
-  const p = packages[pick]
+  const p = groups.find((g) => g.id === pick) ?? groups.find((g) => g.joinSlots.length) ?? groups[0]
+  if (!p) return null
+  const choices = groups.map((g) => ({ value: g.id, label: `${naira(g.contributionKobo)} ${g.frequency}`, note: `collect ${naira(g.payoutKobo)}, ${g.status === 'active' ? 'running' : `starts ${day(g.startDate)}`}` }))
   const slot = Math.min(chosen, p.slotsCount)
   const turn = slot * p.paymentsPerRound
   const before = turn * p.contributionKobo
@@ -23,8 +25,8 @@ export default function PlanSection() {
       <div className="mx-auto grid w-full max-w-[1200px] items-center gap-10 px-5 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
         <div data-in-each="left" className="flex flex-col gap-6">
           <h2 className="text-4xl leading-[1.05] font-black tracking-[-0.035em] sm:text-[3.125rem]">When would you collect?</h2>
-          <p className="text-xl">Try a package and a slot. A later slot means you save more before your turn and have less to pay after it.</p>
-          <Picker label="Package" value={String(pick)} onChange={(v) => setPick(Number(v))} options={choices} />
+          <p className="text-xl">Try an ajor and a slot. A later slot means you save more before your turn and have less to pay after it.</p>
+          <Picker label="Ajor" value={p.id} onChange={setPick} options={choices} />
           <div role="group" aria-label="Slot">
             <p className="mb-2 text-base font-bold">Slot</p>
             <div className={`grid gap-x-2.5 gap-y-3 ${p.slotsCount === 12 ? 'grid-cols-6' : 'grid-cols-5'}`}>
@@ -46,7 +48,7 @@ export default function PlanSection() {
               <p className="text-right">Still to pay after<b className="block text-2xl">{after ? naira(after) : 'Nothing'}</b></p>
             </div>
           </div>
-          <p className="text-base text-soft">You pay {naira(totalPaid(p))} in total over {cycle(p)}. {slot < 7 ? `Slot ${slot} is for members who have already finished an ajor with us. New members start from slot 7.` : 'New members can ask for this slot when it is open.'}</p>
+          <p className="text-base text-soft">You pay {naira(totalPaid(p))} in total over {cycle(p)}. Slot {slot} collects on {day(cashOut(p, slot), true)}. {p.joinSlots.includes(slot) ? 'It is open now.' : p.openSlots.includes(slot) ? `It is for members who have already finished an ajor with us. New members start from slot ${p.firstSlot}.` : 'It is already taken.'}</p>
           <a href="#join" className="key flex items-center justify-center px-8 text-xl">See open slots</a>
         </div>
       </div>

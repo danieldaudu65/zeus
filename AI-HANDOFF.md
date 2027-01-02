@@ -89,7 +89,7 @@ The structure and folder names follow Daniel's other project, blockhub. The spel
 | `web/src/three/dice.js` | Dice sound when the circle is rolled, made in code, with its on and off button |
 | `web/src/three/stage.js` | The live 3D: circle, coins, podium and their animations |
 | `web/src/components/Stage.tsx` | Puts the 3D on a page, with a still picture if 3D can't load |
-| `web/src/lib/packages.ts` | January packages shown on the website |
+| `GET /public/packages` (`currentGroups` in `joining.js`) | Every unfinished ajor for the website: terms, dates, free slots. Never names, phones or payments. The website has no list of its own |
 | `web/src/app/globals.css` | Colours, raised buttons and small animations |
 
 **Server addresses**
